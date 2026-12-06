@@ -1,0 +1,15 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {UserProfile} from '@orlu/types/users';
+
+import {getMissingProfilesByIds} from '@orlu/redux/actions/users';
+import {getUser} from '@orlu/redux/selectors/entities/users';
+
+import {makeUseEntity} from './useEntity';
+
+export const useUser = makeUseEntity<UserProfile>({
+    name: 'useUser',
+    fetch: (userId) => getMissingProfilesByIds([userId]),
+    selector: (state, userId) => getUser(state, userId),
+});

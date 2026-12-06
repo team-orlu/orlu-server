@@ -1,0 +1,215 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {Channel} from '@orlu/types/channels';
+import type {CursorPaginationDirection, ReportDuration} from '@orlu/types/reports';
+import type {Team} from '@orlu/types/teams';
+import type {UserThread} from '@orlu/types/threads';
+import type {RelationOneToOne} from '@orlu/types/utilities';
+
+import type {HuddlesState} from 'reducers/views/huddles';
+
+import type {I18nState} from './i18n';
+import type {LhsViewState} from './lhs';
+import type {RhsViewState} from './rhs';
+
+import type {DraggingState} from '.';
+
+export type ModalFilters = {
+    roles?: string[];
+    channel_roles?: string[];
+    team_roles?: string[];
+};
+
+export type UserGridSearchFilters = {
+    roles?: string[];
+    channel_roles?: string[];
+    team_roles?: string[];
+};
+
+export type ChannelListSearchFilters = {
+    public?: boolean;
+    private?: boolean;
+    deleted?: boolean;
+    team_ids?: string[];
+};
+
+export type AdminConsoleUserManagementTableProperties = {
+    sortColumn: string;
+    sortIsDescending: boolean;
+    pageSize: number;
+    pageIndex: number;
+    cursorUserId: string;
+    cursorColumnValue: string;
+    cursorDirection: CursorPaginationDirection;
+    columnVisibility: Record<string, boolean>;
+    searchTerm: string;
+    filterTeam: string;
+    filterTeamLabel: string;
+    filterStatus: string;
+    filterRole: string;
+    dateRange?: ReportDuration;
+};
+
+export type EditingPostDetails = {
+    postId: string;
+    refocusId: string;
+    isRHS: boolean;
+    show: boolean;
+};
+
+export type ViewsState = {
+    admin: {
+        navigationBlock: {
+            blocked: boolean;
+            onNavigationConfirmed: () => void;
+            showNavigationPrompt: boolean;
+        };
+        needsLoggedInLimitReachedCheck: boolean;
+        adminConsoleUserManagementTableProperties: AdminConsoleUserManagementTableProperties;
+    };
+
+    announcementBar: {
+        announcementBarState: {
+            announcementBarCount: number;
+        };
+    };
+
+    browser: {
+        focused: boolean;
+        windowSize: string;
+    };
+
+    channel: {
+        postVisibility: {
+            [channelId: string]: number;
+        };
+        lastChannelViewTime: {
+            [channelId: string]: number;
+        };
+        loadingPost: {
+            [channelId: string]: boolean;
+        };
+        focusedPostId: string;
+        mobileView: boolean;
+        lastUnreadChannel: (Channel & {hadMentions: boolean}) | null; // Actually only an object with {id: string, hadMentions: boolean}
+        lastGetPosts: {
+            [channelId: string]: number;
+        };
+        channelPrefetchStatus: {
+            [channelId: string]: string;
+        };
+        toastStatus: boolean;
+    };
+
+    drafts: {
+        remotes: {
+            [storageKey: string]: boolean;
+        };
+    };
+
+    rhs: RhsViewState;
+
+    rhsSuppressed: boolean;
+
+    posts: {
+        editingPost: EditingPostDetails;
+        menuActions: {
+            [postId: string]: {
+                [actionId: string]: {
+                    text: string;
+                    value: string;
+                };
+            };
+        };
+    };
+
+    modals: {
+        modalState: {
+            [modalId: string]: {
+                open: boolean;
+                dialogProps: Record<string, any>;
+                dialogType: React.ComponentType;
+            };
+        };
+        showLaunchingWorkspace: boolean;
+    };
+
+    emoji: {
+        emojiPickerCustomPage: number;
+        shortcutReactToLastPostEmittedFrom: string;
+    };
+
+    i18n: I18nState;
+
+    lhs: LhsViewState;
+
+    huddles: HuddlesState;
+
+    readout: {
+        message: string | null;
+    };
+
+    search: {
+        modalSearch: string;
+        popoverSearch: string;
+        channelMembersRhsSearch: string;
+        modalFilters: ModalFilters;
+        userGridSearch: {
+            term: string;
+            filters: UserGridSearchFilters;
+        };
+        teamListSearch: string;
+        channelListSearch: {
+            term: string;
+            filters: ChannelListSearchFilters;
+        };
+    };
+
+    notice: {
+        hasBeenDismissed: {
+            [message: string]: boolean;
+        };
+    };
+
+    system: {
+        websocketConnectionErrorCount: number;
+    };
+
+    channelSelectorModal: {
+        channels: string[];
+    };
+
+    settings: {
+        activeSection: string;
+        previousActiveSection: string;
+    };
+
+    channelSidebar: {
+        unreadFilterEnabled: boolean;
+        draggingState: DraggingState;
+        newCategoryIds: string[];
+        multiSelectedChannelIds: string[];
+        lastSelectedChannel: string;
+        initChannelsLoaded: boolean;
+        initChannelMembershipsLoaded: boolean;
+    };
+
+    addChannelCtaDropdown: {
+        isOpen: boolean;
+    };
+
+    onboardingTasks: {
+        isShowOnboardingTaskCompletion: boolean;
+        isShowOnboardingCompleteProfileTour: boolean;
+        isShowOnboardingVisitConsoleTour: boolean;
+    };
+
+    threads: {
+        selectedThreadIdInTeam: RelationOneToOne<Team, UserThread['id'] | null>;
+        lastViewedAt: {[id: string]: number};
+        lastUpdateAt: {[id: string]: number};
+        manuallyUnread: {[id: string]: boolean};
+        toastStatus: boolean;
+    };
+};

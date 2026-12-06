@@ -1,0 +1,103 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useEffect} from 'react';
+import {FormattedMessage, defineMessages} from 'react-intl';
+import {useDispatch, useSelector} from 'react-redux';
+
+import {getInvoices} from '@orlu/redux/actions/cloud';
+import {getCloudErrors, getCloudInvoices, isCurrentLicenseCloud} from '@orlu/redux/selectors/entities/cloud';
+
+import CloudFetchError from 'components/cloud_fetch_error';
+import EmptyBillingHistorySvg from 'components/common/svg_images_components/empty_billing_history_svg';
+import AdminHeader from 'components/widgets/admin_console/admin_header';
+import LoadingSpinner from 'components/widgets/loading/loading_spinner';
+
+import BillingHistoryTable from './billing_history_table';
+
+import './billing_history.scss';
+
+const messages = defineMessages({
+    title: {id: 'admin.billing.history.title', defaultMessage: 'Billing History'},
+});
+
+export const searchableStrings = [
+    messages.title,
+];
+
+export const NoBillingHistorySection = () => (
+    <div className='BillingHistory__noHistory'>
+        <EmptyBillingHistorySvg
+            width={152}
+            height={116}
+        />
+        <div className='BillingHistory__noHistory-message'>
+            <FormattedMessage
+                id='admin.billing.history.noBillingHistory'
+                defaultMessage='In the future, this is where your billing history will show.'
+            />
+        </div>
+    </div>
+);
+
+const BillingHistory = () => {
+    const dispatch = useDispatch();
+    const isCloud = useSelector(isCurrentLicenseCloud);
+    const invoices = useSelector(getCloudInvoices);
+    const {invoices: invoicesError} = useSelector(getCloudErrors);
+
+    useEffect(() => {
+        dispatch(getInvoices());
+    }, [isCloud]);
+    const billingHistoryTable = invoices && <BillingHistoryTable invoices={invoices}/>;
+    const areInvoicesEmpty = Object.keys(invoices || {}).length === 0;
+
+    return (
+        <div className='wrapper--fixed BillingHistory'>
+            <AdminHeader>
+                <FormattedMessage
+                    {...messages.title}
+                />
+            </AdminHeader>
+            <div className='admin-console__wrapper'>
+                <div className='admin-console__content'>
+                    {invoicesError && <CloudFetchError/>}
+                    {!invoicesError && <div className='BillingHistory__card'>
+                        <div className='BillingHistory__cardHeader'>
+                            <div className='BillingHistory__cardHeaderText'>
+                                <div className='BillingHistory__cardHeaderText-top'>
+                                    <FormattedMessage
+                                        id='admin.billing.history.transactions'
+                                        defaultMessage='Transactions'
+                                    />
+                                </div>
+                                <div
+                                    data-testid='no-invoices'
+                                    className='BillingHistory__cardHeaderText-bottom'
+                                >
+                                    <FormattedMessage
+                                        id='admin.billing.history.allPaymentsShowHere'
+                                        defaultMessage='All of your invoices will be shown here'
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className='BillingHistory__cardBody'>
+                            {invoices != null && (
+                                areInvoicesEmpty ? <NoBillingHistorySection/> : billingHistoryTable
+                            )}
+                            {invoices == null && (
+                                <div className='BillingHistory__spinner'>
+                                    <LoadingSpinner/>
+                                </div>
+                            )}
+                        </div>
+                    </div>}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default BillingHistory;

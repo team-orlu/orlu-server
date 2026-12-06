@@ -1,0 +1,54 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import type {ConnectedProps} from 'react-redux';
+
+import {getSubscriptionProduct} from '@orlu/redux/selectors/entities/cloud';
+import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+import {getBool} from '@orlu/redux/selectors/entities/preferences';
+import {isCurrentUserSystemAdmin, isFirstAdmin} from '@orlu/redux/selectors/entities/users';
+
+import {getAdminDefinition, getConsoleAccess} from 'selectors/admin_console';
+import {getNavigationBlocked} from 'selectors/views/admin';
+import {getIsMobileView} from 'selectors/views/browser';
+
+import {OnboardingTaskCategory, OnboardingTaskList} from 'components/onboarding_tasks';
+
+import type {GlobalState} from 'types/store';
+
+import AdminSidebar from './admin_sidebar';
+
+function mapStateToProps(state: GlobalState) {
+    const license = getLicense(state);
+    const config = getConfig(state);
+    const buildEnterpriseReady = config.BuildEnterpriseReady === 'true';
+    const siteName = config.SiteName;
+    const adminDefinition = getAdminDefinition();
+    const consoleAccess = getConsoleAccess(state);
+    const taskListStatus = getBool(state, OnboardingTaskCategory, OnboardingTaskList.ONBOARDING_TASK_LIST_SHOW);
+    const isUserFirstAdmin = isFirstAdmin(state);
+    const isMobileView = getIsMobileView(state);
+    const showTaskList = isUserFirstAdmin && taskListStatus && !isMobileView;
+    const subscriptionProduct = getSubscriptionProduct(state);
+
+    return {
+        license,
+        config: state.entities.admin.config,
+        navigationBlocked: getNavigationBlocked(state),
+        buildEnterpriseReady,
+        siteName,
+        adminDefinition,
+        consoleAccess,
+        cloud: state.entities.cloud,
+        showTaskList,
+        subscriptionProduct,
+        isCurrentUserSystemAdmin: isCurrentUserSystemAdmin(state),
+    };
+}
+
+const connector = connect(mapStateToProps, {});
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(AdminSidebar);

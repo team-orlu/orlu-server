@@ -1,0 +1,68 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import type {ConnectedProps} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {ClientConfig} from '@orlu/types/config';
+
+import {getTeams} from '@orlu/redux/actions/teams';
+import {getTeamsUnreadStatuses} from '@orlu/redux/selectors/entities/channels';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {get} from '@orlu/redux/selectors/entities/preferences';
+import {
+    getCurrentTeamId,
+    getJoinableTeamIds,
+    getMyTeams,
+} from '@orlu/redux/selectors/entities/teams';
+
+import {switchTeam, updateTeamsOrderForUser} from 'actions/team_actions';
+import {getCurrentLocale} from 'selectors/i18n';
+import {getIsLhsOpen} from 'selectors/lhs';
+
+import {Preferences} from 'utils/constants';
+
+import type {GlobalState} from 'types/store';
+
+import TeamSidebar from './team_sidebar';
+
+function mapStateToProps(state: GlobalState) {
+    const config: Partial<ClientConfig> = getConfig(state);
+
+    const experimentalPrimaryTeam: string | undefined = config.ExperimentalPrimaryTeam;
+    const joinableTeams: string[] = getJoinableTeamIds(state);
+    const moreTeamsToJoin: boolean = joinableTeams && joinableTeams.length > 0;
+
+    const [unreadTeamsSet, mentionsInTeamMap, teamHasUrgentMap] = getTeamsUnreadStatuses(state);
+
+    return {
+        currentTeamId: getCurrentTeamId(state),
+        myTeams: getMyTeams(state),
+        isOpen: getIsLhsOpen(state),
+        experimentalPrimaryTeam,
+        locale: getCurrentLocale(state),
+        moreTeamsToJoin,
+        userTeamsOrderPreference: get(state, Preferences.TEAMS_ORDER, '', ''),
+        unreadTeamsSet,
+        mentionsInTeamMap,
+        teamHasUrgentMap,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getTeams,
+            switchTeam,
+            updateTeamsOrderForUser,
+        }, dispatch),
+    };
+}
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(TeamSidebar);

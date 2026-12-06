@@ -1,0 +1,40 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import type {ConnectedProps} from 'react-redux';
+
+import {savePreferences} from '@orlu/redux/actions/preferences';
+import {Preferences} from '@orlu/redux/constants';
+import {isPerformanceDebuggingEnabled} from '@orlu/redux/selectors/entities/general';
+import {getBool, getUserPreferences} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import type {GlobalState} from 'types/store';
+
+import PerformanceDebuggingSection from './performance_debugging_section';
+
+export type OwnProps = {
+    adminMode?: boolean;
+    userId: string;
+};
+
+function mapStateToProps(state: GlobalState, props: OwnProps) {
+    const userPreferences = props.adminMode && props.userId ? getUserPreferences(state, props.userId) : undefined;
+
+    return {
+        userId: props.adminMode ? props.userId : getCurrentUserId(state),
+        disableTypingMessages: getBool(state, Preferences.CATEGORY_PERFORMANCE_DEBUGGING, Preferences.NAME_DISABLE_TYPING_MESSAGES, undefined, userPreferences),
+        performanceDebuggingEnabled: isPerformanceDebuggingEnabled(state),
+    };
+}
+
+const mapDispatchToProps = {
+    savePreferences,
+};
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(PerformanceDebuggingSection);

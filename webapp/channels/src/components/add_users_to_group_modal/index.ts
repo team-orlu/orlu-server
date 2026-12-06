@@ -1,0 +1,38 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {addUsersToGroup} from '@orlu/redux/actions/groups';
+import {getGroup} from '@orlu/redux/selectors/entities/groups';
+
+import {openModal} from 'actions/views/modals';
+
+import type {GlobalState} from 'types/store';
+
+import AddUsersToGroupModal from './add_users_to_group_modal';
+
+type OwnProps = {
+    groupId: string;
+};
+
+function mapStateToProps(state: GlobalState, props: OwnProps) {
+    const group = getGroup(state, props.groupId);
+
+    return {
+        group,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            addUsersToGroup,
+            openModal,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(AddUsersToGroupModal);

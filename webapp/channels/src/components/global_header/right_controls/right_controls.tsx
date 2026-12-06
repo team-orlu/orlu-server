@@ -1,0 +1,54 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {type JSX} from 'react';
+import {useSelector} from 'react-redux';
+
+import {isCurrentUserGuestUser} from '@orlu/redux/selectors/entities/users';
+
+import {
+    OnboardingTourSteps,
+    OnboardingTourStepsForGuestUsers,
+} from 'components/tours';
+import {
+    CustomizeYourExperienceTour,
+    useShowOnboardingTutorialStep,
+} from 'components/tours/onboarding_tour';
+import UserAccountMenu from 'components/user_account_menu';
+
+import type {GlobalState} from 'types/store';
+
+import AtMentionsButton from './at_mentions_button/at_mentions_button';
+import PlanUpgradeButton from './plan_upgrade_button';
+import SavedPostsButton from './saved_posts_button/saved_posts_button';
+import SettingsButton from './settings_button';
+
+import './right_control.scss';
+
+const RightControls = (): JSX.Element => {
+    // guest validation to see which point the messaging tour tip starts
+    const isGuestUser = useSelector((state: GlobalState) =>
+        isCurrentUserGuestUser(state),
+    );
+    const tourStep = isGuestUser ? OnboardingTourStepsForGuestUsers.CUSTOMIZE_EXPERIENCE : OnboardingTourSteps.CUSTOMIZE_EXPERIENCE;
+
+    const showCustomizeTip = useShowOnboardingTutorialStep(tourStep);
+
+    return (
+        <div className='globalHeader-rightControls'>
+            <PlanUpgradeButton/>
+            <AtMentionsButton/>
+            <SavedPostsButton/>
+            <div
+                id='CustomizeYourExperienceTour'
+                className='globalHeader-rightControls-customizeYourExperienceTour'
+            >
+                <SettingsButton/>
+                {showCustomizeTip && <CustomizeYourExperienceTour/>}
+                <UserAccountMenu/>
+            </div>
+        </div>
+    );
+};
+
+export default RightControls;

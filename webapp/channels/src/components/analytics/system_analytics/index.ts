@@ -1,0 +1,26 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+import {getServerLimits} from '@orlu/redux/selectors/entities/limits';
+
+import type {GlobalState} from 'types/store';
+
+import SystemAnalytics from './system_analytics';
+
+function mapStateToProps(state: GlobalState) {
+    const license = getLicense(state);
+    const isLicensed = license.IsLicensed === 'true';
+
+    return {
+        isLicensed,
+        license,
+        stats: state.entities.admin.analytics,
+        config: getConfig(state),
+        serverLimits: getServerLimits(state),
+    };
+}
+
+export default connect(mapStateToProps)(SystemAnalytics);

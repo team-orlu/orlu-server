@@ -1,0 +1,120 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useEffect} from 'react';
+import {useIntl} from 'react-intl';
+import {useDispatch, useSelector} from 'react-redux';
+
+import {getPrevTrialLicense} from '@orlu/redux/actions/admin';
+import {getCloudSubscription} from '@orlu/redux/selectors/entities/cloud';
+import {getConfig, isCloudLicense} from '@orlu/redux/selectors/entities/general';
+import {getCurrentTeam} from '@orlu/redux/selectors/entities/teams';
+import {isCurrentUserSystemAdmin} from '@orlu/redux/selectors/entities/users';
+
+import * as Menu from 'components/menu';
+
+import ProductSwitcherAboutMenuItem from './switch_product_about_menuitem';
+import ProductSwitcherChannelsMenuItem from './switch_product_channels_menuitem';
+import ProductSwitcherCloudLimitsFooter from './switch_product_cloud_limits_footer';
+import ProductSwitcherCloudTrialMenuItem from './switch_product_cloud_trial_menuitem';
+import ProductSwitcherDownloadMenuItem from './switch_product_download_menuitem';
+import ProductSwitcherIntegrationsMenuItem from './switch_product_integrations_menuitem';
+import ProductSwitcherSystemConsoleMenuItem from './switch_product_system_console_menuitem';
+import ProductSwitcherUserGroupsMenuItem from './switch_product_user_groups_menuitem';
+
+import ProductBranding from '../product_branding';
+
+export const ELEMENT_ID_FOR_SWITCH_PRODUCT_MENU = 'switchProductMenu';
+export const ELEMENT_ID_FOR_SWITCH_PRODUCT_MENU_BUTTON = 'switchProductMenuButton';
+
+export function SwitchProductMenu() {
+    const {formatMessage} = useIntl();
+
+    const dispatch = useDispatch();
+
+    const config = useSelector(getConfig);
+
+    const appDownloadLink = config.AppDownloadLink;
+
+    const haveEnabledIncomingWebhooks = config.EnableIncomingWebhooks === 'true';
+    const haveEnabledOutgoingWebhooks = config.EnableOutgoingWebhooks === 'true';
+    const haveEnabledSlashCommands = config.EnableCommands === 'true';
+    const haveEnabledOAuthServiceProvider = config.EnableOAuthServiceProvider === 'true';
+
+    const siteName = config.SiteName;
+
+    const isEnterpriseReady = config.BuildEnterpriseReady === 'true';
+
+    const currentTeam = useSelector(getCurrentTeam);
+    const currentTeamName = currentTeam?.name;
+
+    const isUserAdmin = useSelector(isCurrentUserSystemAdmin);
+
+    const isCloudLicensed = useSelector(isCloudLicense);
+    const subscription = useSelector(getCloudSubscription);
+    const isFreeTrialSubscription = subscription?.is_free_trial === 'true';
+
+    useEffect(() => {
+        dispatch(getPrevTrialLicense());
+    }, [dispatch]);
+
+    return (
+        <Menu.Container
+            menuButton={{
+                id: ELEMENT_ID_FOR_SWITCH_PRODUCT_MENU_BUTTON,
+
+                // HeaderIconButton is the same classname as the HeaderIconButton component
+                class: 'HeaderIconButton globalHeader-leftControls-productMenuButton',
+
+                // The branding sits inside the button so that clicking the product
+                // name opens the menu too, not just the icon.
+                children: (
+                    <>
+                        <i className='icon-products'/>
+                        <ProductBranding/>
+                    </>
+                ),
+                'aria-label': formatMessage({id: 'globalHeader.productSwitcherMenu.menuButtonLabel', defaultMessage: 'Open product menu'}),
+            }}
+            menuButtonTooltip={{
+                text: formatMessage({id: 'globalHeader.productSwitcherMenu.menuButtonLabel', defaultMessage: 'Open product menu'}),
+            }}
+            menu={{
+                id: ELEMENT_ID_FOR_SWITCH_PRODUCT_MENU,
+                width: '240px',
+                className: 'globalHeader-leftControls-productSwitcherMenu',
+                'aria-label': formatMessage({id: 'globalHeader.productSwitcherMenu.ariaLabel', defaultMessage: 'Product menu'}),
+            }}
+            menuFooter={
+                <ProductSwitcherCloudLimitsFooter
+                    isUserAdmin={isUserAdmin}
+                    isCloudLicensed={isCloudLicensed}
+                    isFreeTrialSubscription={isFreeTrialSubscription}
+                />
+            }
+        >
+            <ProductSwitcherChannelsMenuItem/>
+            <Menu.Separator/>
+            <ProductSwitcherCloudTrialMenuItem
+                isUserAdmin={isUserAdmin}
+                isCloudLicensed={isCloudLicensed}
+                isFreeTrialSubscription={isFreeTrialSubscription}
+            />
+            <ProductSwitcherSystemConsoleMenuItem/>
+            <ProductSwitcherIntegrationsMenuItem
+                haveEnabledIncomingWebhooks={haveEnabledIncomingWebhooks}
+                haveEnabledOutgoingWebhooks={haveEnabledOutgoingWebhooks}
+                haveEnabledSlashCommands={haveEnabledSlashCommands}
+                haveEnabledOAuthServiceProvider={haveEnabledOAuthServiceProvider}
+                currentTeamName={currentTeamName}
+            />
+            <ProductSwitcherUserGroupsMenuItem
+                isEnterpriseReady={isEnterpriseReady}
+                isCloudLicensed={isCloudLicensed}
+                isFreeTrialSubscription={isFreeTrialSubscription}
+            />
+            <ProductSwitcherDownloadMenuItem appDownloadLink={appDownloadLink}/>
+            <ProductSwitcherAboutMenuItem siteName={siteName}/>
+        </Menu.Container>
+    );
+}

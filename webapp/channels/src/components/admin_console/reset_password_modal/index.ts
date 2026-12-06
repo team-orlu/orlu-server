@@ -1,0 +1,31 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {updateUserPassword} from '@orlu/redux/actions/users';
+import {getPasswordConfig} from '@orlu/redux/selectors/entities/general';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import type {GlobalState} from 'types/store';
+
+import ResetPasswordModal from './reset_password_modal';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        currentUserId: getCurrentUserId(state),
+        passwordConfig: getPasswordConfig(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            updateUserPassword,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(ResetPasswordModal);

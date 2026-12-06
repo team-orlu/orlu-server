@@ -1,0 +1,51 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package platform
+
+import (
+	"github.com/team-orlu/orlu-server/server/einterfaces"
+	"github.com/team-orlu/orlu-server/server/platform/services/searchengine"
+)
+
+var clusterInterface func(*PlatformService) einterfaces.ClusterInterface
+
+func RegisterClusterInterface(f func(*PlatformService) einterfaces.ClusterInterface) {
+	clusterInterface = f
+}
+
+var elasticsearchInterface func(*PlatformService) searchengine.SearchEngineInterface
+
+func RegisterElasticsearchInterface(f func(*PlatformService) searchengine.SearchEngineInterface) {
+	elasticsearchInterface = f
+}
+
+var ldapDiagnosticInterface func(*PlatformService) einterfaces.LdapDiagnosticInterface
+
+func RegisterLdapDiagnosticInterface(f func(*PlatformService) einterfaces.LdapDiagnosticInterface) {
+	ldapDiagnosticInterface = f
+}
+
+var samlDiagnosticInterface func(*PlatformService) einterfaces.SamlDiagnosticInterface
+
+func RegisterSamlDiagnosticInterface(f func(*PlatformService) einterfaces.SamlDiagnosticInterface) {
+	samlDiagnosticInterface = f
+}
+
+var licenseInterface func(*PlatformService) einterfaces.LicenseInterface
+
+func RegisterLicenseInterface(f func(*PlatformService) einterfaces.LicenseInterface) {
+	licenseInterface = f
+}
+
+var metricsInterfaceFn func(*PlatformService, string, string) einterfaces.MetricsInterface
+
+func RegisterMetricsInterface(f func(*PlatformService, string, string) einterfaces.MetricsInterface) {
+	metricsInterfaceFn = f
+}
+
+var accessControlServiceInterface func(*PlatformService) einterfaces.AccessControlServiceInterface
+
+func RegisterAccessControlServiceInterface(f func(*PlatformService) einterfaces.AccessControlServiceInterface) {
+	accessControlServiceInterface = f
+}

@@ -1,0 +1,33 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {updateTeamMemberSchemeRoles, getTeamMembersForUser, getTeamsForUser, removeUserFromTeam} from '@orlu/redux/actions/teams';
+
+import {getCurrentLocale} from 'selectors/i18n';
+
+import type {GlobalState} from 'types/store';
+
+import ManageTeamsModal from './manage_teams_modal';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        locale: getCurrentLocale(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getTeamMembersForUser,
+            getTeamsForUser,
+            updateTeamMemberSchemeRoles,
+            removeUserFromTeam,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(ManageTeamsModal);

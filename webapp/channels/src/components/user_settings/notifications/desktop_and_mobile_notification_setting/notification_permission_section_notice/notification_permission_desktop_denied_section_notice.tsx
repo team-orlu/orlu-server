@@ -1,0 +1,60 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useState} from 'react';
+import {useIntl} from 'react-intl';
+
+import SectionNotice from 'components/section_notice';
+
+import {NotificationPermissionDenied} from 'utils/notifications';
+
+interface Props {
+    requestDesktopNotificationPermission: () => Promise<NotificationPermission>;
+}
+
+export default function NotificationPermissionDesktopDeniedSectionNotice(props: Props) {
+    const intl = useIntl();
+
+    const [checkedPermissionDenied, setCheckedPermissionDenied] = useState(false);
+
+    async function handleCheckPermissionButtonClick() {
+        const permission = await props.requestDesktopNotificationPermission();
+        if (permission === NotificationPermissionDenied) {
+            setCheckedPermissionDenied(true);
+        }
+    }
+
+    const title = checkedPermissionDenied ? intl.formatMessage({
+        id: 'user.settings.notifications.desktopAndMobile.notificationSection.permissionDeniedDesktop.titleDenied',
+        defaultMessage: 'Desktop notifications permission was denied',
+    }) : intl.formatMessage({
+        id: 'user.settings.notifications.desktopAndMobile.notificationSection.permissionDeniedDesktop.title',
+        defaultMessage: 'Desktop notifications permission required',
+    });
+
+    const text = checkedPermissionDenied ? intl.formatMessage({
+        id: 'user.settings.notifications.desktopAndMobile.notificationSection.permissionDeniedDesktop.messageDenied',
+        defaultMessage: 'Notifications for this orlu server are blocked. To receive notifications, please enable them manually.',
+    }) : intl.formatMessage({
+        id: 'user.settings.notifications.desktopAndMobile.notificationSection.permissionDeniedDesktop.message',
+        defaultMessage: "You're missing important message and call notifications from orlu. To start receiving them, please enable them manually.",
+    });
+
+    return (
+        <div className='extraContentBeforeSettingList'>
+            <SectionNotice
+                type='danger'
+                title={title}
+                text={text}
+                primaryButton={{
+                    text: intl.formatMessage({
+                        id: 'user.settings.notifications.desktopAndMobile.notificationSection.permissionDeniedDesktop.checkPermissionButton',
+                        defaultMessage: 'Check permission',
+                    }),
+                    onClick: handleCheckPermissionButtonClick,
+                    disabled: checkedPermissionDenied,
+                }}
+            />
+        </div>
+    );
+}

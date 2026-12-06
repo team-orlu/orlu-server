@@ -1,0 +1,27 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {patchConfig} from '@orlu/redux/actions/admin';
+import {getConfig} from '@orlu/redux/selectors/entities/admin';
+
+import type {GlobalState} from 'types/store';
+
+import EditPostTimeLimitModal from './edit_post_time_limit_modal';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        config: getConfig(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({patchConfig}, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(EditPostTimeLimitModal);

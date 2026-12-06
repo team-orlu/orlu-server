@@ -1,0 +1,204 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import moment from 'moment';
+import type {Moment} from 'moment-timezone';
+import React, {useCallback, useMemo, useRef, useState} from 'react';
+import {FormattedMessage, defineMessages, useIntl} from 'react-intl';
+import {useDispatch, useSelector} from 'react-redux';
+
+import {WithTooltip} from '@orlu/shared/components/tooltip';
+import type {SchedulingInfo} from '@orlu/types/schedule_post';
+
+import {savePreferences} from '@orlu/redux/actions/preferences';
+import {testingEnabled} from '@orlu/redux/selectors/entities/general';
+import {isRecurringScheduledPostsEnabled} from '@orlu/redux/selectors/entities/scheduled_posts';
+import {generateCurrentTimezoneLabel, getCurrentTimezone} from '@orlu/redux/selectors/entities/timezone';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import {
+    DMUserTimezone,
+} from 'components/advanced_text_editor/send_button/scheduled_post_custom_time_modal/dm_user_timezone';
+import useModalRequestGuard from 'components/common/hooks/use_modal_request_guard';
+import DateTimePickerModal from 'components/date_time_picker_modal/date_time_picker_modal';
+
+import {ModalIdentifiers, scheduledPosts} from 'utils/constants';
+import type {RepeatDisabledReason} from 'utils/scheduled_post_repeat';
+
+import './scheduled_post_custom_time_modal.scss';
+
+const SCHEDULED_POST_CUSTOM_TIME_INTERVAL = 15; // minutes
+
+const repeatDisabledMessages = defineMessages({
+    attachments: {
+        id: 'schedule_post.custom_time_modal.repeat_weekly.attachments_tooltip',
+        defaultMessage: "Messages with attachments can't repeat",
+    },
+    burn_on_read: {
+        id: 'schedule_post.custom_time_modal.repeat_weekly.burn_on_read_tooltip',
+        defaultMessage: "Burn-on-read messages can't repeat",
+    },
+});
+
+type Props = {
+    channelId: string;
+    onExited: () => void;
+    onConfirm: (schedulingInfo: SchedulingInfo) => Promise<{error?: string}>;
+    initialTime?: Moment;
+    initialRepeatWeekly?: boolean;
+
+    repeatDisabledReason?: RepeatDisabledReason;
+};
+
+export default function ScheduledPostCustomTimeModal({
+    channelId,
+    onExited,
+    onConfirm,
+    initialTime,
+    initialRepeatWeekly = false,
+    repeatDisabledReason,
+}: Props) {
+    const allowRecurring = !repeatDisabledReason;
+    const {formatMessage} = useIntl();
+    const [errorMessage, setErrorMessage] = useState<string>();
+    const submitting = useRef<() => boolean>(undefined);
+    const captureRequest = useModalRequestGuard(ModalIdentifiers.SCHEDULED_POST_CUSTOM_TIME_MODAL);
+    const userTimezone = useSelector(getCurrentTimezone);
+    const recurringEnabled = useSelector(isRecurringScheduledPostsEnabled);
+    const [repeatWeeklyChecked, setRepeatWeeklyChecked] = useState(initialRepeatWeekly);
+    const offerRecurring = recurringEnabled && allowRecurring;
+
+    // While the checkbox can't be offered, keep whatever recurrence the post already has instead
+    // of silently clearing it; the job keeps sending existing series while the feature is off.
+    const repeatWeekly = offerRecurring ? repeatWeeklyChecked : initialRepeatWeekly;
+    const now = moment().tz(userTimezone);
+    const currentUserId = useSelector(getCurrentUserId);
+    const dispatch = useDispatch();
+    const [selectedDateTime, setSelectedDateTime] = useState<Moment>(() => {
+        if (initialTime) {
+            return initialTime;
+        }
+
+        return now.add(1, 'days').set({hour: 9, minute: 0, second: 0, millisecond: 0});
+    });
+
+    const userTimezoneLabel = useMemo(() => generateCurrentTimezoneLabel(userTimezone), [userTimezone]);
+
+    const handleOnConfirm = useCallback(async (dateTime: Moment) => {
+        if (submitting.current?.()) {
+            return;
+        }
+        const isCurrentRequest = captureRequest();
+        submitting.current = isCurrentRequest;
+        setErrorMessage(undefined);
+        const selectedTime = dateTime.valueOf();
+        const schedulingInfo: SchedulingInfo = {
+            scheduled_at: selectedTime,
+            repeat_type: repeatWeekly ? 'weekly' : '',
+            repeat_timezone: repeatWeekly ? userTimezone : '',
+        };
+        const response = await onConfirm(schedulingInfo).finally(() => {
+            if (submitting.current === isCurrentRequest) {
+                submitting.current = undefined;
+            }
+        });
+        if (!isCurrentRequest()) {
+            return;
+        }
+        if (response.error) {
+            setErrorMessage(response.error);
+            return;
+        }
+
+        dispatch(
+            savePreferences(
+                currentUserId,
+                [{
+                    user_id: currentUserId,
+                    category: scheduledPosts.SCHEDULED_POSTS,
+                    name: scheduledPosts.RECENTLY_USED_CUSTOM_TIME,
+                    value: JSON.stringify({update_at: moment().tz(userTimezone).valueOf(), timestamp: selectedTime}),
+                }],
+            ),
+        );
+
+        onExited();
+    }, [captureRequest, onConfirm, onExited, repeatWeekly, userTimezone, dispatch, currentUserId]);
+
+    const bodySuffix = useMemo(() => {
+        const repeatRow = (
+            <div className='ScheduledPostCustomTimeModal__repeat'>
+                <input
+                    id='scheduled_post_repeat_weekly'
+                    type='checkbox'
+                    checked={repeatWeekly}
+                    disabled={!allowRecurring}
+                    onChange={(e) => setRepeatWeeklyChecked(e.target.checked)}
+                />
+                <label htmlFor='scheduled_post_repeat_weekly'>
+                    <FormattedMessage
+                        id='schedule_post.custom_time_modal.repeat_weekly'
+                        defaultMessage='Repeat weekly'
+                    />
+                </label>
+            </div>
+        );
+
+        return (
+            <>
+                {recurringEnabled && allowRecurring && repeatRow}
+                {recurringEnabled && repeatDisabledReason && (
+                    <WithTooltip
+                        title={formatMessage(repeatDisabledMessages[repeatDisabledReason])}
+                        forcedPlacement='bottom-start'
+                    >
+                        {repeatRow}
+                    </WithTooltip>
+                )}
+                <DMUserTimezone
+                    channelId={channelId}
+                    selectedTime={selectedDateTime?.toDate()}
+                />
+            </>
+        );
+    }, [channelId, selectedDateTime, recurringEnabled, allowRecurring, repeatDisabledReason, repeatWeekly, formatMessage]);
+
+    const label = formatMessage({id: 'schedule_post.custom_time_modal.title', defaultMessage: 'Schedule message'});
+
+    const timePickerInterval = useSelector(testingEnabled) ? 1 : SCHEDULED_POST_CUSTOM_TIME_INTERVAL;
+
+    return (
+        <DateTimePickerModal
+            className='scheduled_post_custom_time_modal'
+            initialTime={selectedDateTime}
+            header={
+                <FormattedMessage
+                    id='schedule_post.custom_time_modal.title'
+                    defaultMessage='Schedule message'
+                />
+            }
+            subheading={userTimezoneLabel}
+            confirmButtonText={
+                <FormattedMessage
+                    id='schedule_post.custom_time_modal.confirm_button_text'
+                    defaultMessage='Schedule'
+                />
+            }
+            cancelButtonText={
+                <FormattedMessage
+                    id='schedule_post.custom_time_modal.cancel_button_text'
+                    defaultMessage='Cancel'
+                />
+            }
+            ariaLabel={label}
+            onExited={onExited}
+            onConfirm={handleOnConfirm}
+            onChange={setSelectedDateTime}
+            bodySuffix={bodySuffix}
+            relativeDate={true}
+            onCancel={onExited}
+            errorText={errorMessage}
+            timePickerInterval={timePickerInterval}
+        />
+    );
+}

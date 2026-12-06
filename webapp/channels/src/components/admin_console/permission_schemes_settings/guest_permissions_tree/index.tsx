@@ -1,0 +1,32 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import Permissions from '@orlu/redux/constants/permissions';
+import {getLicense} from '@orlu/redux/selectors/entities/general';
+
+import type {GlobalState} from 'types/store';
+
+import GuestPermissionsTree from './guest_permissions_tree';
+
+export const GUEST_INCLUDED_PERMISSIONS = [
+    Permissions.CREATE_PRIVATE_CHANNEL,
+    Permissions.EDIT_POST,
+    Permissions.DELETE_POST,
+    Permissions.ADD_REACTION,
+    Permissions.REMOVE_REACTION,
+    Permissions.READ_CHANNEL,
+    Permissions.UPLOAD_FILE,
+    Permissions.EDIT_FILE_ATTACHMENT,
+    Permissions.USE_CHANNEL_MENTIONS,
+    Permissions.USE_GROUP_MENTIONS,
+    Permissions.CREATE_POST,
+];
+
+function mapStateToProps(state: GlobalState) {
+    const license = getLicense(state);
+    return {license};
+}
+
+export default connect(mapStateToProps)(GuestPermissionsTree);

@@ -1,0 +1,46 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getMissingProfilesByIds, getMissingProfilesByUsernames} from '@orlu/redux/actions/users';
+import {shouldShowJoinLeaveMessages} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUser, makeGetProfilesByIdsAndUsernames} from '@orlu/redux/selectors/entities/users';
+
+import CombinedSystemMessage from './combined_system_message';
+
+type OwnProps = {
+    allUserIds: string[];
+    allUsernames: string[];
+};
+
+function makeMapStateToProps() {
+    const getProfilesByIdsAndUsernames = makeGetProfilesByIdsAndUsernames();
+
+    return (state: GlobalState, ownProps: OwnProps) => {
+        const currentUser = getCurrentUser(state);
+        const {allUserIds, allUsernames} = ownProps;
+
+        return {
+            currentUserId: currentUser.id,
+            currentUsername: currentUser.username,
+            showJoinLeave: shouldShowJoinLeaveMessages(state),
+            userProfiles: getProfilesByIdsAndUsernames(state, {allUserIds, allUsernames}),
+        };
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getMissingProfilesByIds,
+            getMissingProfilesByUsernames,
+        }, dispatch),
+    };
+}
+
+export default connect(makeMapStateToProps, mapDispatchToProps)(CombinedSystemMessage);

@@ -1,0 +1,24 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {ServerLimits} from '@orlu/types/limits';
+import type {GlobalState} from '@orlu/types/store';
+
+export function getServerLimits(state: GlobalState): ServerLimits {
+    return state.entities.limits.serverLimits;
+}
+
+// Add new selectors for post history limits
+export function getPostHistoryLimit(state: GlobalState): number {
+    const limits = getServerLimits(state);
+    return limits?.postHistoryLimit ?? 0;
+}
+
+export function hasPostHistoryLimit(state: GlobalState): boolean {
+    const limits = getServerLimits(state);
+    return (limits?.postHistoryLimit ?? 0) > 0;
+}
+
+export function shouldShowPostHistoryLimits(state: GlobalState): boolean {
+    return getPostHistoryLimit(state) > 0;
+}

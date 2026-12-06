@@ -1,0 +1,361 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useState, useEffect} from 'react';
+import {Modal} from 'react-bootstrap';
+import {FormattedMessage, useIntl} from 'react-intl';
+
+import {getDesktopVersion, isDesktopApp} from '@orlu/shared/utils/user_agent';
+import type {ClientConfig, ClientLicense} from '@orlu/types/config';
+
+import {Client4} from '@orlu/redux/client';
+
+import CopyButton from 'components/copy_button';
+import ExternalLink from 'components/external_link';
+import Nbsp from 'components/html_entities/nbsp';
+import OrluLogo from 'components/widgets/icons/orlu_logo';
+
+import {getSkuDisplayName} from 'utils/subscription';
+
+import AboutBuildModalCloud from './about_build_modal_cloud/about_build_modal_cloud';
+
+type SocketStatus = {
+    connected: boolean;
+    serverHostname: string | undefined;
+};
+
+type Props = {
+
+    /**
+     * Function called after the modal has been hidden
+     */
+    onExited: () => void;
+
+    /**
+     * Global config object
+     */
+    config: Partial<ClientConfig>;
+
+    /**
+     * Global license object
+     */
+    license: ClientLicense;
+
+    socketStatus: SocketStatus;
+};
+
+export default function AboutBuildModal(props: Props) {
+    const intl = useIntl();
+    const [show, setShow] = useState(true);
+    const [loadMetric, setLoadMetric] = useState<number | null>(0);
+
+    useEffect(() => {
+        const fetchLoadMetric = async () => {
+            try {
+                const result = await Client4.getLicenseLoadMetric();
+                if (result?.load) {
+                    setLoadMetric(result.load);
+                }
+            } catch (e) {
+                // eslint-disable-next-line no-console
+                console.error('Error fetching load metric:', e);
+            }
+        };
+
+        fetchLoadMetric();
+    }, []);
+
+    const doHide = () => {
+        setShow(false);
+        props.onExited();
+    };
+
+    const config = props.config;
+    const license = props.license;
+
+    if (license.Cloud === 'true') {
+        return (
+            <AboutBuildModalCloud
+                {...props}
+                show={show}
+                doHide={doHide}
+            />
+        );
+    }
+
+    let title = (
+        <FormattedMessage
+            id='about.teamEditiont0'
+            defaultMessage='Team Edition'
+        />
+    );
+
+    let subTitle = (
+        <FormattedMessage
+            id='about.teamEditionSt'
+            defaultMessage='All your team communication in one place, instantly searchable and accessible anywhere.'
+        />
+    );
+
+    let licensee;
+    if (config.BuildEnterpriseReady === 'true') {
+        title = (
+            <FormattedMessage
+                id='about.teamEditiont1'
+                defaultMessage='Enterprise Edition'
+            />
+        );
+
+        subTitle = (
+            <FormattedMessage
+                id='about.enterpriseEditionSt'
+                defaultMessage='Modern communication from behind your firewall.'
+            />
+        );
+
+        if (license.IsLicensed === 'true') {
+            // Show the plan name instead of generic "Enterprise Edition"
+            const skuName = getSkuDisplayName(license.SkuShortName || '', license.IsGovSku === 'true');
+            title = <>{skuName}</>;
+            licensee = (
+                <div className='form-group'>
+                    <FormattedMessage
+                        id='about.licensed'
+                        defaultMessage='Licensed to:'
+                    />
+                    <Nbsp/>{license.Company}
+                </div>
+            );
+        }
+    }
+
+    const termsOfService = config.TermsOfServiceLink && (
+        <ExternalLink
+            id='tosLink'
+            href={config.TermsOfServiceLink}
+        >
+            <FormattedMessage
+                id='about.tos'
+                defaultMessage='Terms of Use'
+            />
+        </ExternalLink>
+    );
+
+    const privacyPolicy = config.PrivacyPolicyLink && (
+        <ExternalLink
+            id='privacyLink'
+            href={config.PrivacyPolicyLink}
+        >
+            <FormattedMessage
+                id='about.privacy'
+                defaultMessage='Privacy Policy'
+            />
+        </ExternalLink>
+    );
+
+    const getServerVersionString = () => {
+        const version = config.BuildNumber === 'dev' ? config.BuildNumber : config.Version;
+        const fipsSuffix = config.IsFipsEnabled === 'true' ? ' (FIPS)' : '';
+        return intl.formatMessage(
+            {id: 'about.serverVersion', defaultMessage: 'Server Version:'},
+        ) + '\u00a0' + version + fipsSuffix;
+    };
+
+    const getDesktopVersionString = () => {
+        return intl.formatMessage(
+            {id: 'about.desktopVersion', defaultMessage: 'Desktop Version:'},
+        ) + '\u00a0' + getDesktopVersion();
+    };
+
+    const getLoadMetricString = () => {
+        return intl.formatMessage(
+            {id: 'about.loadmetric', defaultMessage: 'Load Metric:'},
+        ) + '\u00a0' + loadMetric;
+    };
+
+    const getDbVersionString = () => {
+        return intl.formatMessage(
+            {id: 'about.dbversion', defaultMessage: 'Database Schema Version:'},
+        ) + '\u00a0' + config.SchemaVersion;
+    };
+
+    const getBuildNumberString = () => {
+        return intl.formatMessage(
+            {id: 'about.buildnumber', defaultMessage: 'Build Number:'},
+        ) + '\u00a0' + (config.BuildNumber === 'dev' ? 'n/a' : config.BuildNumber);
+    };
+
+    const getDatabaseString = () => {
+        return intl.formatMessage(
+            {id: 'about.database', defaultMessage: 'Database:'},
+        ) + '\u00a0' + config.SQLDriverName;
+    };
+
+    const versionInfo = () => {
+        const parts = [
+            getServerVersionString(),
+            isDesktopApp() && getDesktopVersionString(),
+            (loadMetric !== null && loadMetric > 0) && getLoadMetricString(),
+            getDbVersionString(),
+            getBuildNumberString(),
+            getDatabaseString(),
+        ].filter(Boolean);
+        return parts.join('\n');
+    };
+
+    let serverHostname;
+    if (!props.socketStatus.connected) {
+        serverHostname = (
+            <div>
+                <FormattedMessage
+                    id='about.serverHostname'
+                    defaultMessage='Hostname:'
+                />
+                <Nbsp/>
+                <FormattedMessage
+                    id='about.serverDisconnected'
+                    defaultMessage='disconnected'
+                />
+            </div>
+        );
+    } else if (props.socketStatus.serverHostname) {
+        serverHostname = (
+            <div>
+                <FormattedMessage
+                    id='about.serverHostname'
+                    defaultMessage='Hostname:'
+                />
+                <Nbsp/>
+                {props.socketStatus.serverHostname}
+            </div>
+        );
+    } else {
+        serverHostname = (
+            <div>
+                <FormattedMessage
+                    id='about.serverHostname'
+                    defaultMessage='Hostname:'
+                />
+                <Nbsp/>
+                <FormattedMessage
+                    id='about.serverUnknown'
+                    defaultMessage='server did not provide hostname'
+                />
+            </div>
+        );
+    }
+
+    return (
+        <Modal
+            dialogClassName='a11y__modal about-modal'
+            show={show}
+            onHide={doHide}
+            onExited={props.onExited}
+            role='dialog'
+            aria-labelledby='aboutModalLabel'
+        >
+            <Modal.Header closeButton={true}>
+                <Modal.Title
+                    componentClass='h1'
+                    id='aboutModalLabel'
+                >
+                    <FormattedMessage
+                        id='about.title'
+                        values={{
+                            appTitle: config.SiteName || '오를루',
+                        }}
+                        defaultMessage='About {appTitle}'
+                    />
+                </Modal.Title>
+            </Modal.Header>
+            <Modal.Body>
+                <div className='about-modal__content'>
+                    <div className='about-modal__logo'>
+                        <OrluLogo/>
+                    </div>
+                    <div>
+                        <h3 className='about-modal__title'>
+                            <strong>
+                                {'오를루'} {title}
+                            </strong>
+                        </h3>
+                        <p className='about-modal__subtitle pb-2'>
+                            {subTitle}
+                        </p>
+                        <div className='form-group less'>
+                            <div
+                                className='about-modal__version-info'
+                                data-testid='aboutModalVersionInfo'
+                            >
+                                {getServerVersionString()}<br/>
+                                {isDesktopApp() && (
+                                    <>
+                                        {getDesktopVersionString()}<br/>
+                                    </>
+                                )}
+                                {(loadMetric !== null && loadMetric > 0) && (
+                                    <>
+                                        {getLoadMetricString()}<br/>
+                                    </>
+                                )}
+                                {getDbVersionString()}<br/>
+                                {getBuildNumberString()}<br/>
+                                {getDatabaseString()}<br/>
+                                <CopyButton
+                                    className='about-modal__version-info-copy-button'
+                                    isForText={true}
+                                    content={versionInfo()}
+                                />
+                            </div>
+                            {serverHostname}
+                        </div>
+                        {licensee}
+                    </div>
+                </div>
+                <div className='about-modal__footer'>
+                    <div className='form-group'>
+                        <div className='about-modal__copyright'>
+                            <FormattedMessage
+                                id='about.copyright'
+                                defaultMessage='Copyright {currentYear} orlu. All rights reserved'
+                                values={{
+                                    currentYear: new Date().getFullYear(),
+                                }}
+                            />
+                        </div>
+                        <div className='about-modal__links'>
+                            {termsOfService}
+                            {termsOfService && privacyPolicy && ' - '}
+                            {privacyPolicy}
+                        </div>
+                    </div>
+                </div>
+                <div className='about-modal__hash'>
+                    <p>
+                        <FormattedMessage
+                            id='about.hash'
+                            defaultMessage='Build Hash:'
+                        />
+                        <Nbsp/>
+                        {config.BuildHash}
+                        <br/>
+                        <FormattedMessage
+                            id='about.hashee'
+                            defaultMessage='EE Build Hash:'
+                        />
+                        <Nbsp/>
+                        {config.BuildHashEnterprise}
+                    </p>
+                    <p>
+                        <FormattedMessage
+                            id='about.date'
+                            defaultMessage='Build Date:'
+                        />
+                        <Nbsp/>
+                        {config.BuildDate}
+                    </p>
+                </div>
+            </Modal.Body>
+        </Modal>
+    );
+}

@@ -1,0 +1,61 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+
+import {
+    renderWithContext,
+    screen,
+    userEvent,
+} from 'tests/react_testing_utils';
+
+import SearchBoxHints from './search_box_hints';
+
+const TestProviderResultComponent = ({item, term, matchedPretext, isSelection, onClick, onMouseMove}: any) => {
+    return (
+        <div
+            onClick={() => onClick(item.username, matchedPretext)}
+            onMouseMove={() => onMouseMove()}
+            className={isSelection ? 'selected' : ''}
+        >
+            <span>{item.username}</span>
+            <span>{term}</span>
+            <span>{matchedPretext}</span>
+        </div>
+    );
+};
+
+describe('components/new_search/SearchBoxHints', () => {
+    const baseProps = {
+        searchType: 'messages',
+        searchTerms: '',
+        searchTeam: 'teamId',
+        setSearchTerms: jest.fn(),
+        focus: jest.fn(),
+        selectedTerm: '',
+        results: {
+            matchedPretext: '',
+            terms: ['user1', 'user2'],
+            items: [{username: 'test-username1'}, {username: 'test-username2'}],
+            components: [TestProviderResultComponent, TestProviderResultComponent],
+        },
+    };
+
+    test('should show the hints for messages', () => {
+        renderWithContext(<SearchBoxHints {...baseProps}/>);
+        expect(screen.getByText('From:')).toBeInTheDocument();
+    });
+
+    test('should change the search term and focus on click', async () => {
+        renderWithContext(<SearchBoxHints {...baseProps}/>);
+        await userEvent.click(screen.getByText('From:'));
+        expect(baseProps.setSearchTerms).toHaveBeenCalledWith('From:');
+        expect(baseProps.focus).toHaveBeenCalledWith(5);
+    });
+
+    test('should set the selected option if it is passed from the parent', () => {
+        const props = {...baseProps, selectedTerm: 'user1'};
+        renderWithContext(<SearchBoxHints {...props}/>);
+        expect(screen.getByText('Press Enter to select')).toBeInTheDocument();
+    });
+});

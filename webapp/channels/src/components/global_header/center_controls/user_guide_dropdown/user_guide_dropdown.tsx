@@ -1,0 +1,111 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {injectIntl} from 'react-intl';
+import type {WrappedComponentProps} from 'react-intl';
+
+import {WithTooltip} from '@orlu/shared/components/tooltip';
+
+import HeaderIconButton from 'components/global_header/header_icon_button';
+import KeyboardShortcutsModal from 'components/keyboard_shortcuts/keyboard_shortcuts_modal/keyboard_shortcuts_modal';
+import Menu from 'components/widgets/menu/menu';
+import MenuWrapper from 'components/widgets/menu/menu_wrapper';
+
+import {ModalIdentifiers} from 'utils/constants';
+
+import type {PropsFromRedux} from './index';
+
+type Props = WrappedComponentProps & PropsFromRedux;
+
+type State = {
+    buttonActive: boolean;
+};
+
+class UserGuideDropdown extends React.PureComponent<Props, State> {
+    constructor(props: Props) {
+        super(props);
+        this.state = {
+            buttonActive: false,
+        };
+    }
+
+    openKeyboardShortcutsModal = (e: MouseEvent) => {
+        e.preventDefault();
+        this.props.actions.openModal({
+            modalId: ModalIdentifiers.KEYBOARD_SHORTCUTS_MODAL,
+            dialogType: KeyboardShortcutsModal,
+        });
+    };
+
+    buttonToggleState = (menuActive: boolean) => {
+        this.setState({
+            buttonActive: menuActive,
+        });
+    };
+
+    renderDropdownItems = (): React.ReactNode => {
+        const {intl} = this.props;
+
+        return (
+            <Menu.Group>
+                {this.props.helpLink && (
+                    <Menu.ItemExternalLink
+                        id='helpLink'
+                        iconClassName='icon-file-text-outline'
+                        url={this.props.helpLink}
+                        text={intl.formatMessage({id: 'userGuideHelp.orluUserGuide', defaultMessage: 'orlu documentation'})}
+                    />
+                )}
+                {this.props.reportAProblemLink && (
+                    <Menu.ItemExternalLink
+                        id='reportAProblemLink'
+                        iconClassName='icon-alert-outline'
+                        url={this.props.reportAProblemLink}
+                        text={intl.formatMessage({id: 'userGuideHelp.reportAProblem', defaultMessage: 'Report a problem'})}
+                    />
+                )}
+                <Menu.ItemAction
+                    id='keyboardShortcuts'
+                    iconClassName='icon-keyboard-return'
+                    onClick={this.openKeyboardShortcutsModal}
+                    text={intl.formatMessage({id: 'userGuideHelp.keyboardShortcuts', defaultMessage: 'Keyboard shortcuts'})}
+                />
+            </Menu.Group>
+        );
+    };
+
+    render() {
+        const {intl} = this.props;
+
+        return (
+            <MenuWrapper
+                id='helpMenuPortal'
+                className='userGuideHelp'
+                onToggle={this.buttonToggleState}
+            >
+                <WithTooltip
+                    title={intl.formatMessage({id: 'channel_header.userHelpGuide', defaultMessage: 'Help'})}
+                >
+                    <HeaderIconButton
+                        aria-controls='userHelpGuide'
+                        icon={'help-circle-outline'}
+                        aria-label={intl.formatMessage({id: 'channel_header.userHelpGuide', defaultMessage: 'Help'})}
+                        aria-expanded={this.state.buttonActive}
+                        aria-haspopup={true}
+                    />
+                </WithTooltip>
+                <Menu
+                    id='userHelpGuide'
+                    ariaLabel={intl.formatMessage({id: 'channel_header.userHelpGuide.menuAriaLabel', defaultMessage: 'Help menu'})}
+                    openLeft={false}
+                    openUp={false}
+                >
+                    {this.renderDropdownItems()}
+                </Menu>
+            </MenuWrapper>
+        );
+    }
+}
+
+export default injectIntl(UserGuideDropdown);

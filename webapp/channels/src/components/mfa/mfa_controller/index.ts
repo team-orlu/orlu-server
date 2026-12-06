@@ -1,0 +1,27 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+
+import type {GlobalState} from 'types/store';
+
+import MFAController from './mfa_controller';
+
+function mapStateToProps(state: GlobalState) {
+    const license = getLicense(state);
+    const config = getConfig(state);
+
+    const mfa = license.MFA === 'true';
+    const enableMultifactorAuthentication = config.EnableMultifactorAuthentication === 'true';
+    const enforceMultifactorAuthentication = config.EnforceMultifactorAuthentication === 'true';
+
+    return {
+        mfa,
+        enableMultifactorAuthentication,
+        enforceMultifactorAuthentication,
+    };
+}
+
+export default connect(mapStateToProps)(MFAController);

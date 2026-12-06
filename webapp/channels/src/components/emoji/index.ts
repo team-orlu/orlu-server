@@ -1,0 +1,33 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {loadRolesIfNeeded} from '@orlu/redux/actions/roles';
+import {getCurrentTeam} from '@orlu/redux/selectors/entities/teams';
+
+import EmojiPage from 'components/emoji/emoji_page';
+
+import type {GlobalState} from 'types/store';
+
+function mapStateToProps(state: GlobalState) {
+    const team = getCurrentTeam(state);
+
+    return {
+        teamName: team?.name,
+        teamDisplayName: team?.display_name,
+        siteName: state.entities.general.config.SiteName,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            loadRolesIfNeeded,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(EmojiPage);

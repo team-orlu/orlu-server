@@ -1,0 +1,34 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {addUsersToGroup, archiveGroup, removeUsersFromGroup} from '@orlu/redux/actions/groups';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import {openModal} from 'actions/views/modals';
+
+import type {GlobalState} from 'types/store';
+
+import ViewUserGroupHeaderSubMenu from './view_user_group_header_sub_menu';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        currentUserId: getCurrentUserId(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            openModal,
+            removeUsersFromGroup,
+            addUsersToGroup,
+            archiveGroup,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(ViewUserGroupHeaderSubMenu);

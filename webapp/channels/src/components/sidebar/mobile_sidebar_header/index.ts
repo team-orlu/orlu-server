@@ -1,0 +1,34 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {ConnectedProps} from 'react-redux';
+import {connect} from 'react-redux';
+
+import {getCurrentTeam} from '@orlu/redux/selectors/entities/teams';
+import {getCurrentUser} from '@orlu/redux/selectors/entities/users';
+
+import {openModal} from 'actions/views/modals';
+
+import type {GlobalState} from 'types/store';
+
+import MobileSidebarHeader from './mobile_sidebar_header';
+
+function mapStateToProps(state: GlobalState) {
+    const currentTeam = getCurrentTeam(state);
+    const currentUser = getCurrentUser(state);
+
+    return {
+        username: currentUser?.username,
+        teamDisplayName: currentTeam?.display_name ?? '',
+    };
+}
+
+const mapDispatchToProps = {
+    openModal,
+};
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(MobileSidebarHeader);

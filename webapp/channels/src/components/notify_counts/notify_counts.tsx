@@ -1,0 +1,17 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+
+import type {BasicUnreadMeta} from '@orlu/redux/selectors/entities/channels';
+
+const NotifyCounts = ({unreadMentionCount, isUnread}: BasicUnreadMeta) => {
+    if (unreadMentionCount) {
+        return <span className='badge badge-notify'>{unreadMentionCount}</span>;
+    } else if (isUnread) {
+        return <span className='badge badge-notify'>{'•'}</span>;
+    }
+    return null;
+};
+
+export default React.memo(NotifyCounts);

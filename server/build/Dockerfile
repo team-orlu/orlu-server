@@ -1,0 +1,87 @@
+# First stage - Ubuntu with document processing dependencies and curl for downloading
+FROM ubuntu:noble-20251013@sha256:c35e29c9450151419d9448b0fd75374fec4fff364a27f176fb458d472dfc9e54 AS builder
+# Setting bash as our shell, and enabling pipefail option
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# Build Arguments
+ARG PUID=2000
+ARG PGID=2000
+# ORLU_PACKAGE build argument is the URL of the orlu release tarball to install (required, no default)
+ARG ORLU_PACKAGE
+
+# Install needed packages and indirect dependencies
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+  ca-certificates \
+  curl \
+  media-types \
+  mailcap \
+  unrtf \
+  wv \
+  poppler-utils \
+  tidy \
+  tzdata \
+  && rm -rf /var/lib/apt/lists/*
+
+# Set orlu group/user and download orlu
+RUN mkdir -p /orlu/data /orlu/plugins /orlu/client/plugins \
+  && groupadd --gid ${PGID} orlu \
+  && useradd --uid ${PUID} --gid ${PGID} --comment "" --home-dir /orlu orlu \
+  && curl -L $ORLU_PACKAGE | tar -xvz \
+  && chown -R orlu:orlu /orlu /orlu/data /orlu/plugins /orlu/client/plugins
+
+# Create PostgreSQL client SSL directory structure for ssl_mode=require
+RUN mkdir -p /orlu/.postgresql \
+  && chmod 700 /orlu/.postgresql
+
+# Final stage using distroless for minimal attack surface
+FROM gcr.io/distroless/base-debian12
+
+# Some ENV variables
+ENV PATH="/orlu/bin:${PATH}"
+ENV ORLU_SERVICESETTINGS_ENABLELOCALMODE="true"
+ENV ORLU_INSTALL_TYPE="docker"
+
+# Copy over metadata files needed by runtime
+COPY --from=builder /etc/mime.types /etc
+
+# Copy CA certificates for SSL/TLS validation with proper ownership
+COPY --from=builder --chown=2000:2000 /etc/ssl/certs /etc/ssl/certs
+
+# Copy document processing utilities and necessary support files
+COPY --from=builder /usr/bin/pdftotext /usr/bin/pdftotext
+COPY --from=builder /usr/bin/wvText /usr/bin/wvText
+COPY --from=builder /usr/bin/wvWare /usr/bin/wvWare
+COPY --from=builder /usr/bin/unrtf /usr/bin/unrtf
+COPY --from=builder /usr/bin/tidy /usr/bin/tidy
+COPY --from=builder /usr/share/wv /usr/share/wv
+
+# Copy necessary libraries for document processing utilities
+COPY --from=builder /usr/lib/libpoppler.so* /usr/lib/
+COPY --from=builder /usr/lib/libfreetype.so* /usr/lib/
+COPY --from=builder /usr/lib/libpng.so* /usr/lib/
+COPY --from=builder /usr/lib/libwv.so* /usr/lib/
+COPY --from=builder /usr/lib/libtidy.so* /usr/lib/
+COPY --from=builder /usr/lib/libfontconfig.so* /usr/lib/
+
+# Copy orlu from builder stage
+COPY --from=builder --chown=2000:2000 /orlu /orlu
+
+# Copy passwd including orlu user
+COPY  passwd /etc/passwd
+
+# We should refrain from running as privileged user
+USER orlu
+
+# Healthcheck to make sure container is ready - using orluctl instead of curl for distroless compatibility
+HEALTHCHECK --interval=30s --timeout=10s \
+  CMD ["/orlu/bin/orluctl", "system", "status", "--local"]
+
+# Configure entrypoint and command with proper permissions
+WORKDIR /orlu
+CMD ["/orlu/bin/orlu"]
+
+EXPOSE 8065 8067 8074
+
+# Declare volumes for mount point directories
+VOLUME ["/orlu/data", "/orlu/logs", "/orlu/config", "/orlu/plugins", "/orlu/client/plugins"]

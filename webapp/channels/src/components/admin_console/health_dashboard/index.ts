@@ -1,0 +1,33 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {getHealthFindings, muteHealthFinding, unmuteHealthFinding} from '@orlu/redux/actions/health';
+import {getFindings, getLastEvaluatedAt, getMutedFindings} from '@orlu/redux/selectors/entities/health';
+
+import type {GlobalState} from 'types/store';
+
+import HealthDashboard from './health_dashboard';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        findings: getFindings(state),
+        mutedFindings: getMutedFindings(state),
+        lastEvaluatedAt: getLastEvaluatedAt(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getHealthFindings,
+            muteHealthFinding,
+            unmuteHealthFinding,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(HealthDashboard);

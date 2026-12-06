@@ -1,0 +1,37 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {useMemo} from 'react';
+import {useDispatch} from 'react-redux';
+
+import {openModal, closeModal} from 'actions/views/modals';
+
+import ScreeningInProgressModal from 'components/screening_in_progress_modal';
+
+import {ModalIdentifiers} from 'utils/constants';
+
+import type {ModalData} from 'types/actions';
+
+export interface ControlModal {
+    open: () => void;
+    close: () => void;
+}
+
+export function useControlScreeningInProgressModal(): ControlModal {
+    return useControlModal({
+        modalId: ModalIdentifiers.SCREENING_IN_PROGRESS,
+        dialogType: ScreeningInProgressModal,
+    });
+}
+
+export function useControlModal<T>(modalData: ModalData<T>): ControlModal {
+    const dispatch = useDispatch();
+    return useMemo(() => ({
+        open: () => {
+            dispatch(openModal(modalData));
+        },
+        close: () => {
+            dispatch(closeModal(modalData.modalId));
+        },
+    }), [modalData, dispatch]);
+}

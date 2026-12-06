@@ -1,0 +1,34 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {archiveGroup, restoreGroup} from '@orlu/redux/actions/groups';
+import {getGroupListPermissions} from '@orlu/redux/selectors/entities/roles';
+
+import {openModal} from 'actions/views/modals';
+
+import type {GlobalState} from 'types/store';
+
+import UserGroupsList from './user_groups_list';
+
+function mapStateToProps(state: GlobalState) {
+    const groupPermissionsMap = getGroupListPermissions(state);
+    return {
+        groupPermissionsMap,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            openModal,
+            archiveGroup,
+            restoreGroup,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps, null, {forwardRef: true})(UserGroupsList);

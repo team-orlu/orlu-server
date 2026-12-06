@@ -1,0 +1,34 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import type {PreferencesType} from '@orlu/types/preferences';
+
+import {savePreferences} from '@orlu/redux/actions/preferences';
+import {getVisibleDmGmLimit} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import type {GlobalState} from 'types/store';
+
+import LimitVisibleGMsDMs from './limit_visible_gms_dms';
+
+export type OwnProps = {
+    adminMode?: boolean;
+    userId: string;
+    userPreferences?: PreferencesType;
+};
+
+function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+    const userPreferences = ownProps.adminMode && ownProps.userPreferences ? ownProps.userPreferences : undefined;
+    return {
+        userId: ownProps.adminMode ? ownProps.userId : getCurrentUserId(state),
+        dmGmLimit: getVisibleDmGmLimit(state, userPreferences),
+    };
+}
+
+const mapDispatchToProps = {
+    savePreferences,
+};
+
+export default connect(mapStateToProps, mapDispatchToProps)(LimitVisibleGMsDMs);

@@ -1,0 +1,40 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useCallback, useState} from 'react';
+import {FormattedMessage} from 'react-intl';
+
+import BrowserStore from 'stores/browser_store';
+
+import AnnouncementBar from 'components/announcement_bar/default_announcement_bar';
+
+import {AnnouncementBarTypes} from 'utils/constants';
+
+export default function UnsupportedNotificationAnnouncementBar() {
+    const [show, setShow] = useState(!BrowserStore.getHideNotificationPermissionRequestBanner());
+
+    const handleClose = useCallback(() => {
+        setShow(false);
+
+        // Close the bar and don't show it again for the rest of the session.
+        BrowserStore.setHideNotificationPermissionRequestBanner();
+    }, []);
+
+    if (!show) {
+        return null;
+    }
+
+    return (
+        <AnnouncementBar
+            showCloseButton={true}
+            type={AnnouncementBarTypes.ANNOUNCEMENT}
+            handleClose={handleClose}
+            message={
+                <FormattedMessage
+                    id='announcementBar.notification.unsupportedBar.message'
+                    defaultMessage='Your browser does not support browser notifications.'
+                />
+            }
+        />
+    );
+}

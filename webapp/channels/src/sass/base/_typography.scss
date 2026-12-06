@@ -1,0 +1,143 @@
+@use "utils/mixins";
+@use "utils/variables";
+
+b,
+strong {
+    font-weight: 600;
+}
+
+a {
+    color: variables.$primary-color;
+    cursor: pointer;
+    text-decoration: none;
+    word-break: break-word;
+
+    &:focus,
+    &:hover {
+        color: variables.$primary-color--hover;
+    }
+}
+
+.color--link {
+    color: variables.$link-color;
+    cursor: pointer;
+
+    &:hover,
+    &:focus {
+        text-decoration: underline;
+    }
+}
+
+body {
+    @include mixins.font-smoothing;
+
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+h1,
+h2,
+h3 {
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+h1 {
+    font-weight: 600;
+}
+
+.is-empty:empty {
+    display: none;
+}
+
+label {
+    &.has-error {
+        color: var(--error-text);
+        font-weight: normal;
+    }
+}
+
+.small {
+    font-size: 12px;
+}
+
+.light {
+    opacity: 0.73;
+}
+
+.word-break--all {
+    word-break: break-all;
+}
+
+.whitespace--nowrap {
+    white-space: nowrap;
+}
+
+.whitespace--normal {
+    white-space: normal;
+}
+
+.overflow--ellipsis {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+ul,
+ol {
+    padding-left: 22px;
+    margin-top: 3px;
+    margin-bottom: 0.11em;
+}
+
+.fa {
+    &.fa-1x {
+        font-size: 1.6rem;
+    }
+}
+
+.font-weight--normal {
+    font-weight: normal;
+}
+
+.font-weight--semibold {
+    font-weight: 600;
+}
+
+.cursor--pointer {
+    cursor: pointer;
+}
+
+// Pretendard covers Hangul and Latin in one variable font (weights 45-920).
+// 'Open Sans' and 'Metropolis' are aliases of the same file because many
+// upstream components still name those families directly.
+@each $family in 'Pretendard', 'Open Sans', 'Metropolis' {
+    @font-face {
+        font-display: swap;
+        font-family: $family;
+        font-style: normal;
+        font-weight: 45 920;
+        src: url('../fonts/PretendardVariable.woff2') format('woff2');
+    }
+}
+
+.app__body.font--open_sans {
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+.app__body {
+    h1,
+    h2,
+    h3 {
+        font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    }
+}
+
+.color--link--adminack {
+    padding-left: 20px;
+    color: variables.$white;
+    cursor: pointer;
+    text-decoration: underline;
+
+    &:hover,
+    &:focus {
+        text-decoration: underline;
+    }
+}

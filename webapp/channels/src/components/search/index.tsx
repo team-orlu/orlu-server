@@ -1,0 +1,81 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {Channel} from '@orlu/types/channels';
+import type {ServerError} from '@orlu/types/errors';
+
+import {getIsCrossTeamSearchEnabled} from '@orlu/redux/selectors/entities/general';
+
+import {autocompleteChannelsForSearch} from 'actions/channel_actions';
+import {autocompleteUsersInCurrentTeam} from 'actions/user_actions';
+import {
+    updateSearchTerms,
+    updateSearchTeam,
+    updateSearchTermsForShortcut,
+    showSearchResults,
+    closeRightHandSide,
+    updateRhsState,
+    openRHSSearch,
+    updateSearchType,
+} from 'actions/views/rhs';
+import {getRhsState, getSearchTerms, getSearchType, getIsSearchingTerm, getIsRhsOpen, getIsRhsExpanded} from 'selectors/rhs';
+import {getIsMobileView} from 'selectors/views/browser';
+
+import {RHSStates} from 'utils/constants';
+
+import type {GlobalState} from 'types/store';
+
+import Search from './search';
+
+function mapStateToProps(state: GlobalState) {
+    const rhsState = getRhsState(state);
+    const isMobileView = getIsMobileView(state);
+    const isRhsOpen = getIsRhsOpen(state);
+    const crossTeamSearchEnabled = getIsCrossTeamSearchEnabled(state);
+
+    return {
+        isRhsExpanded: getIsRhsExpanded(state),
+        isSearchingTerm: getIsSearchingTerm(state),
+        searchTerms: getSearchTerms(state),
+        searchType: getSearchType(state),
+        searchVisible: rhsState !== null && (![
+            RHSStates.CHANNEL_INFO,
+            RHSStates.CHANNEL_MEMBERS,
+            RHSStates.EDIT_HISTORY,
+        ].includes(rhsState)),
+        hideMobileSearchBarInRHS: isMobileView && isRhsOpen && rhsState === RHSStates.CHANNEL_INFO,
+        isMentionSearch: rhsState === RHSStates.MENTION,
+        isFlaggedPosts: rhsState === RHSStates.FLAG,
+        isPinnedPosts: rhsState === RHSStates.PIN,
+        isChannelFiles: rhsState === RHSStates.CHANNEL_FILES,
+        isSearch: rhsState === RHSStates.SEARCH,
+        isMobileView,
+        crossTeamSearchEnabled,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    const autocompleteChannels = (term: string, teamId: string, success?: (channels: Channel[]) => void, error?: (err: ServerError) => void) => {
+        return autocompleteChannelsForSearch(term, success, error);
+    };
+
+    return {
+        actions: bindActionCreators({
+            updateSearchTerms,
+            updateSearchTeam,
+            updateSearchTermsForShortcut,
+            updateSearchType,
+            showSearchResults,
+            closeRightHandSide,
+            autocompleteChannelsForSearch: autocompleteChannels,
+            autocompleteUsersInTeam: autocompleteUsersInCurrentTeam,
+            updateRhsState,
+            openRHSSearch,
+        }, dispatch),
+    };
+}
+export default connect(mapStateToProps, mapDispatchToProps)(Search);

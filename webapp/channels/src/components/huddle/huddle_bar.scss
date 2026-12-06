@@ -1,0 +1,341 @@
+.HuddleBar {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+    border-top: 1px solid rgba(var(--sidebar-text-rgb), 0.16);
+    color: var(--sidebar-text);
+    gap: 8px;
+
+    &__title {
+        display: flex;
+        align-items: center;
+        font-weight: 600;
+        gap: 4px;
+    }
+
+    &__channel {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__actions {
+        display: flex;
+        gap: 4px;
+
+        .btn.btn-icon {
+            color: rgba(var(--sidebar-text-rgb), 0.72);
+
+            // .btn-sm boxes icons to 12px, smaller than the glyph, which then overflows down and right.
+            i {
+                width: auto;
+                height: auto;
+            }
+        }
+    }
+
+    .btn.btn-icon.HuddleBar__leave {
+        color: var(--error-text);
+    }
+
+    .btn.btn-icon.HuddleBar__button--muted {
+        color: var(--error-text);
+    }
+
+    .btn.btn-icon.HuddleBar__button--sharing {
+        color: var(--online-indicator);
+    }
+
+    &__rejoin {
+        align-self: flex-start;
+    }
+}
+
+.HuddleBar__participants {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.HuddleBar__participant {
+    position: relative;
+    display: inline-flex;
+    border: 2px solid transparent;
+    border-radius: 50%;
+
+    &--speaking {
+        border-color: var(--online-indicator);
+    }
+}
+
+.HuddleBar__mutedIcon {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    border-radius: 50%;
+    background: var(--center-channel-bg);
+    color: var(--error-text);
+    font-size: 12px;
+}
+
+.HuddlePost {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.SidebarHuddleIndicator {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 4px;
+    color: var(--online-indicator);
+    font-size: 14px;
+    gap: 2px;
+}
+
+.HuddleAvatarStack {
+    display: inline-flex;
+    align-items: center;
+
+    .Avatar + .Avatar {
+        margin-left: -4px;
+    }
+
+    .Avatar {
+        box-shadow: 0 0 0 1px var(--sidebar-bg);
+    }
+}
+
+#channelHeaderHuddleButton .HuddleAvatarStack {
+    margin-left: 4px;
+
+    .Avatar {
+        box-shadow: 0 0 0 1px var(--center-channel-bg);
+    }
+}
+
+.HuddleBar__elapsed {
+    margin-left: auto;
+    color: rgba(var(--sidebar-text-rgb), 0.64);
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+}
+
+.HuddleInviteMenu__search {
+    padding: 8px 12px;
+}
+
+.HuddleInviteCard {
+    position: fixed;
+    z-index: 1000;
+    top: 56px;
+    left: 50%;
+    display: flex;
+    width: max-content;
+    max-width: min(480px, calc(100vw - 32px));
+    align-items: center;
+    padding: 12px 16px;
+    border: 1px solid rgba(var(--center-channel-color-rgb), 0.16);
+    border-radius: 8px;
+    background: var(--center-channel-bg);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    color: var(--center-channel-color);
+    gap: 12px;
+    transform: translateX(-50%);
+
+    &__text {
+        min-width: 0;
+        flex: 1;
+    }
+
+    &__actions {
+        display: flex;
+        flex-shrink: 0;
+        gap: 8px;
+    }
+}
+
+.HuddleScreenView {
+    position: fixed;
+    z-index: 999;
+    right: 16px;
+    bottom: 16px;
+    display: flex;
+    width: min(640px, calc(100vw - 32px));
+    flex-direction: column;
+    gap: 8px;
+}
+
+.HuddleScreen {
+    overflow: hidden;
+    border-radius: 8px;
+    background: #000;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+
+    &__header {
+        display: flex;
+        align-items: center;
+        padding: 4px 4px 4px 12px;
+        background: rgba(var(--sidebar-bg-rgb), 0.96);
+        color: var(--sidebar-text);
+        gap: 6px;
+
+        .btn.btn-icon {
+            color: rgba(var(--sidebar-text-rgb), 0.72);
+        }
+    }
+
+    &__title {
+        overflow: hidden;
+        flex: 1;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__video {
+        display: block;
+        width: 100%;
+        max-height: 60vh;
+        object-fit: contain;
+    }
+}
+
+.HuddleWindowBody {
+    overflow: hidden;
+    margin: 0;
+    background: var(--sidebar-bg);
+}
+
+.HuddleWindow {
+    height: 100vh;
+    color: var(--sidebar-text);
+
+    &__inner {
+        display: flex;
+        height: 100%;
+        flex-direction: column;
+    }
+
+    &__header {
+        display: flex;
+        align-items: center;
+        padding: 12px 16px;
+        font-weight: 600;
+        gap: 6px;
+    }
+
+    &__channel {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__stage {
+        display: flex;
+        min-height: 0;
+        flex: 1;
+        flex-wrap: wrap;
+        align-content: center;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 16px;
+        gap: 16px;
+        overflow-y: auto;
+
+        &--screen {
+            overflow: hidden;
+            flex-wrap: nowrap;
+            align-items: stretch;
+
+            .HuddleScreen {
+                display: flex;
+                min-width: 0;
+                flex: 1;
+                flex-direction: column;
+            }
+
+            .HuddleScreen__video {
+                min-height: 0;
+                max-height: none;
+                flex: 1;
+            }
+        }
+    }
+
+    &__tile {
+        display: flex;
+        width: 120px;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+
+        .Avatar {
+            border-radius: 50%;
+            box-shadow: 0 0 0 3px transparent;
+            transition: box-shadow 0.15s;
+        }
+
+        &--speaking .Avatar {
+            box-shadow: 0 0 0 3px var(--online-indicator);
+        }
+    }
+
+    &__name {
+        overflow: hidden;
+        max-width: 100%;
+        font-size: 13px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        .icon {
+            color: var(--error-text);
+        }
+    }
+
+    &__strip {
+        display: flex;
+        justify-content: center;
+        padding: 4px 16px;
+        gap: 8px;
+
+        .HuddleWindow__tile {
+            width: 72px;
+        }
+
+        .Avatar {
+            width: 36px;
+            height: 36px;
+        }
+    }
+
+    &__controls {
+        display: flex;
+        justify-content: center;
+        padding: 12px 16px 16px;
+        gap: 12px;
+
+        .btn.btn-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: rgba(var(--sidebar-text-rgb), 0.12);
+            color: var(--sidebar-text);
+        }
+
+        .btn.btn-icon.HuddleBar__button--muted {
+            color: var(--error-text);
+        }
+
+        .btn.btn-icon.HuddleBar__button--sharing {
+            color: var(--online-indicator);
+        }
+
+        .btn.btn-icon.HuddleWindow__leave {
+            background: var(--error-text);
+            color: #fff;
+        }
+    }
+}

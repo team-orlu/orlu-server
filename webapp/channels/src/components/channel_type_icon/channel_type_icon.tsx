@@ -1,0 +1,26 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import type {HTMLAttributes} from 'react';
+
+import type {Channel} from '@orlu/types/channels';
+
+import {getChannelIconClassName} from 'utils/channel_utils';
+
+type Props = {
+    channel?: Channel;
+} & HTMLAttributes<HTMLElement>;
+
+/** Renders a channel icon as a font glyph (`<i className="icon icon-…"/>`). */
+const ChannelTypeIcon = ({channel, className, ...rest}: Props) => {
+    const iconClassName = getChannelIconClassName(channel);
+    return (
+        <i
+            className={`icon ${iconClassName}${className ? ` ${className}` : ''}`}
+            {...rest}
+        />
+    );
+};
+
+export default ChannelTypeIcon;

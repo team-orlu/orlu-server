@@ -1,0 +1,10 @@
+with-expecter: false
+packages:
+  github.com/team-orlu/orlu-server/server/channels/store:
+    config:
+      include-regex: ".*Store"
+      dir: "channels/store/storetest/mocks"
+      filename: "{{.InterfaceName}}.go"
+      mockname: "{{.InterfaceName}}"
+      outpkg: mocks
+      note: "Regenerate this file using `make store-mocks`."

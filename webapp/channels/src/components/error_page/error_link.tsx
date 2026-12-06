@@ -1,0 +1,28 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import type {MessageDescriptor} from 'react-intl';
+import {FormattedMessage} from 'react-intl';
+
+import ExternalLink from 'components/external_link';
+
+type Props = {
+    url: string;
+    message: MessageDescriptor;
+};
+
+const ErrorLink: React.FC<Props> = ({
+    url = '',
+    message,
+}: Props) => {
+    return (
+        <ExternalLink
+            href={url}
+        >
+            <FormattedMessage {...message}/>
+        </ExternalLink>
+    );
+};
+
+export default ErrorLink;

@@ -1,0 +1,38 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {FormattedMessage} from 'react-intl';
+
+import {GenericModal} from '@orlu/components';
+
+import './no_internet_connection.scss';
+
+import NoInternetConnectionSvg from './no-internet-connection-svg';
+
+type NoInternetConnectionProps = {
+    onExited: () => void;
+};
+const NoInternetConnection: React.FC<NoInternetConnectionProps> = (props: NoInternetConnectionProps) => {
+    return (
+        <GenericModal
+            compassDesign={true}
+            onExited={props.onExited}
+            modalHeaderText=''
+        >
+            <div className='noInternetConnection__container'>
+                <div className='noInternetConnection__image'>
+                    <NoInternetConnectionSvg/>
+                </div>
+                <span className='noInternetConnection__noAccessToInternet'>
+                    <FormattedMessage
+                        id='announcement_bar.warn.no_internet_connection'
+                        defaultMessage='Looks like you do not have access to the internet.'
+                    />
+                </span>
+            </div>
+        </GenericModal>
+    );
+};
+
+export default NoInternetConnection;

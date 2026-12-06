@@ -1,0 +1,67 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {ConnectedProps} from 'react-redux';
+import {connect} from 'react-redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getCustomProfileAttributeFields} from '@orlu/redux/actions/general';
+import {getUserPreferences} from '@orlu/redux/actions/preferences';
+import {addUserToTeam} from '@orlu/redux/actions/teams';
+import {updateUserActive, updateUserAuth, getUser, patchUser, updateUserMfa, getCustomProfileAttributeValues, saveCustomProfileAttribute, uploadProfileImage, setDefaultProfileImage} from '@orlu/redux/actions/users';
+import {Permissions} from '@orlu/redux/constants';
+import {getConfig, getCustomProfileAttributes, getLicense} from '@orlu/redux/selectors/entities/general';
+import {haveISystemPermission} from '@orlu/redux/selectors/entities/roles';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import {setNavigationBlocked} from 'actions/admin_actions';
+import {openModal} from 'actions/views/modals';
+import {getShowLockedManageUserSettings, getShowManageUserSettings} from 'selectors/admin_console';
+
+import {isEnterpriseLicense} from 'utils/license_utils';
+
+import SystemUserDetail from './system_user_detail';
+
+function mapStateToProps(state: GlobalState) {
+    const license = getLicense(state);
+    const config = getConfig(state);
+    const customProfileAttributeEnabled = isEnterpriseLicense(license);
+    const customProfileAttributeFields = customProfileAttributeEnabled ? getCustomProfileAttributes(state) : [];
+
+    const showManageUserSettings = getShowManageUserSettings(state);
+    const showLockedManageUserSettings = getShowLockedManageUserSettings(state);
+
+    return {
+        currentUserId: getCurrentUserId(state),
+        mfaEnabled: config?.EnableMultifactorAuthentication === 'true' || false,
+        maxFileSize: parseInt(config?.MaxFileSize || '', 10),
+        ldapPictureAttributeSet: config?.LdapPictureAttributeSet === 'true',
+        customProfileAttributeEnabled,
+        customProfileAttributeFields,
+        canEditAdminManaged: haveISystemPermission(state, {permission: Permissions.MANAGE_SYSTEM}),
+        showManageUserSettings,
+        showLockedManageUserSettings,
+    };
+}
+
+const mapDispatchToProps = {
+    getUser,
+    patchUser,
+    updateUserAuth,
+    updateUserActive,
+    updateUserMfa,
+    addUserToTeam,
+    setNavigationBlocked,
+    openModal,
+    getUserPreferences,
+    getCustomProfileAttributeFields,
+    getCustomProfileAttributeValues,
+    saveCustomProfileAttribute,
+    uploadProfileImage,
+    setDefaultProfileImage,
+};
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+export default connector(SystemUserDetail);

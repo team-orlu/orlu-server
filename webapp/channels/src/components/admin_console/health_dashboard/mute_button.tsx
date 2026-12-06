@@ -1,0 +1,52 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {FormattedMessage} from 'react-intl';
+
+import {BellOffOutlineIcon, BellOutlineIcon} from '@orlu/compass-icons/components';
+import type {HealthFinding} from '@orlu/types/health';
+
+import {isHealthFindingMuted, isHealthFindingOpen} from '@orlu/redux/utils/health_utils';
+
+type Props = {
+    finding: HealthFinding;
+    onMute: (fingerprint: string) => void;
+    onUnmute: (fingerprint: string) => void;
+};
+
+const MuteButton = ({finding, onMute, onUnmute}: Props) => {
+    const muted = isHealthFindingMuted(finding);
+    if (!muted && !isHealthFindingOpen(finding)) {
+        return null;
+    }
+
+    const Icon = muted ? BellOutlineIcon : BellOffOutlineIcon;
+
+    return (
+        <button
+            type='button'
+            className='btn btn-tertiary btn-sm HealthFinding__muteButton'
+            onClick={() => (muted ? onUnmute : onMute)(finding.fingerprint)}
+        >
+            <Icon
+                size={16}
+                color='currentColor'
+                aria-hidden={true}
+            />
+            {muted ? (
+                <FormattedMessage
+                    id='admin.health_dashboard.mute.unmute'
+                    defaultMessage='Unmute'
+                />
+            ) : (
+                <FormattedMessage
+                    id='admin.health_dashboard.mute.mute'
+                    defaultMessage='Mute'
+                />
+            )}
+        </button>
+    );
+};
+
+export default MuteButton;

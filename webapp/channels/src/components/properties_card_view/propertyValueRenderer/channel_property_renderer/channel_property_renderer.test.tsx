@@ -1,0 +1,116 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {screen} from '@testing-library/react';
+import React from 'react';
+
+import type {Channel} from '@orlu/types/channels';
+import type {PropertyValue} from '@orlu/types/properties';
+
+import {renderWithContext} from 'tests/react_testing_utils';
+import {TestHelper} from 'utils/test_helper';
+
+import ChannelPropertyRenderer from './channel_property_renderer';
+
+describe('ChannelPropertyRenderer', () => {
+    const mockChannel: Channel = {
+        ...TestHelper.getChannelMock({
+            id: 'channel-id-123',
+            display_name: 'Test Channel',
+            type: 'O',
+        }),
+    };
+
+    const mockValue = {
+        value: 'channel-id-123',
+    } as PropertyValue<string>;
+
+    it('should render channel name and icon when channel exists', () => {
+        renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: mockChannel}}
+            />,
+        );
+
+        expect(screen.getByTestId('channel-property')).toBeInTheDocument();
+        expect(screen.getByText('Test Channel')).toBeInTheDocument();
+    });
+
+    it('should render deleted channel message when channel does not exist', () => {
+        renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: undefined}}
+            />,
+        );
+
+        expect(screen.getByTestId('channel-property')).toBeInTheDocument();
+        expect(screen.getByText(/Deleted channel ID: channel-id-123/)).toBeInTheDocument();
+    });
+
+    it('should handle different channel types', () => {
+        const privateChannel = {
+            ...mockChannel,
+            type: 'P' as const,
+            display_name: 'Private Channel',
+        };
+
+        renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: privateChannel}}
+            />,
+        );
+
+        expect(screen.getByText('Private Channel')).toBeInTheDocument();
+    });
+
+    it('should handle direct message channels', () => {
+        const dmChannel = {
+            ...mockChannel,
+            type: 'D' as const,
+            display_name: 'Direct Message',
+        };
+
+        const {container} = renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: dmChannel}}
+            />,
+        );
+
+        expect(screen.getByText('Direct Message')).toBeInTheDocument();
+        expect(container.querySelector('i.icon')).toBeNull();
+    });
+
+    it('should not render icon for group message channels', () => {
+        const gmChannel = {
+            ...mockChannel,
+            type: 'G' as const,
+            display_name: 'Group Message',
+        };
+
+        const {container} = renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: gmChannel}}
+            />,
+        );
+
+        expect(screen.getByText('Group Message')).toBeInTheDocument();
+        expect(container.querySelector('i.icon')).toBeNull();
+    });
+
+    it('renders icon-globe for an open channel', () => {
+        const {container} = renderWithContext(
+            <ChannelPropertyRenderer
+                value={mockValue}
+                metadata={{channel: mockChannel}}
+            />,
+        );
+
+        const icon = container.querySelector('i');
+        expect(icon).toHaveClass('icon', 'icon-globe');
+    });
+});

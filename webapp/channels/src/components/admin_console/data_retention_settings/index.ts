@@ -1,0 +1,43 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {getDataRetentionCustomPolicies as fetchDataRetentionCustomPolicies, deleteDataRetentionCustomPolicy, patchConfig} from '@orlu/redux/actions/admin';
+import {createJob, getJobsByType} from '@orlu/redux/actions/jobs';
+import {getDataRetentionCustomPolicies, getDataRetentionCustomPoliciesCount} from '@orlu/redux/selectors/entities/admin';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+
+import type {GlobalState} from 'types/store';
+
+import DataRetentionSettings from './data_retention_settings';
+
+function mapStateToProps(state: GlobalState) {
+    const customPolicies = getDataRetentionCustomPolicies(state);
+    const customPoliciesCount = getDataRetentionCustomPoliciesCount(state);
+    const globalMessageRetentionHours = getConfig(state).DataRetentionMessageRetentionHours;
+    const globalFileRetentionHours = getConfig(state).DataRetentionFileRetentionHours;
+
+    return {
+        customPolicies,
+        customPoliciesCount,
+        globalMessageRetentionHours,
+        globalFileRetentionHours,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getDataRetentionCustomPolicies: fetchDataRetentionCustomPolicies,
+            createJob,
+            getJobsByType,
+            deleteDataRetentionCustomPolicy,
+            patchConfig,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(DataRetentionSettings);

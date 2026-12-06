@@ -1,0 +1,25 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {AnyAction} from 'redux';
+import {combineReducers} from 'redux';
+
+import type {RequestStatusType} from '@orlu/types/requests';
+
+import {AdminTypes} from '@orlu/redux/action_types';
+
+import {handleRequest, initialRequestState} from './helpers';
+
+function createCompliance(state: RequestStatusType = initialRequestState(), action: AnyAction): RequestStatusType {
+    return handleRequest(
+        AdminTypes.CREATE_COMPLIANCE_REQUEST,
+        AdminTypes.CREATE_COMPLIANCE_SUCCESS,
+        AdminTypes.CREATE_COMPLIANCE_FAILURE,
+        state,
+        action,
+    );
+}
+
+export default combineReducers({
+    createCompliance,
+});

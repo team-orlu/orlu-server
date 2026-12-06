@@ -1,0 +1,25 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {useState, useEffect} from 'react';
+import {useDispatch, useSelector} from 'react-redux';
+
+import {getConfig as getConfigAction} from '@orlu/redux/actions/admin';
+import {getConfig} from '@orlu/redux/selectors/entities/admin';
+import {isCurrentUserSystemAdmin} from '@orlu/redux/selectors/entities/users';
+
+// used only for queueing the fetch, where needed. Data is read from redux
+// rather than this hook when it is used
+export default function useFetchAdminConfig() {
+    const isSystemAdmin = useSelector(isCurrentUserSystemAdmin);
+    const dispatch = useDispatch();
+    const [requested, setRequested] = useState(false);
+    const hasData = Object.keys(useSelector(getConfig)).length > 0;
+
+    useEffect(() => {
+        if (isSystemAdmin && !requested && !hasData) {
+            dispatch(getConfigAction());
+            setRequested(true);
+        }
+    }, [isSystemAdmin, requested, hasData]);
+}

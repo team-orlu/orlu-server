@@ -1,0 +1,22 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+
+import {getSocketStatus} from 'selectors/views/websocket';
+
+import type {GlobalState} from 'types/store';
+
+import AboutBuildModal from './about_build_modal';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        config: getConfig(state),
+        license: getLicense(state),
+        socketStatus: getSocketStatus(state),
+    };
+}
+
+export default connect(mapStateToProps)(AboutBuildModal);

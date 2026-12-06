@@ -1,0 +1,46 @@
+{
+  "name": "react-bootstrap",
+  "version": "0.32.4",
+  "description": "Bootstrap 3 components built with React",
+  "repository": {
+    "type": "git",
+    "url": "react-bootstrap/react-bootstrap"
+  },
+  "homepage": "https://react-bootstrap.github.io/",
+  "sideEffects": false,
+  "main": "lib/index.js",
+  "jsnext:main": "es/index.js",
+  "module": "es/index.js",
+  "files": [
+    "CHANGELOG.md",
+    "lib",
+    "es"
+  ],
+  "keywords": [
+    "react",
+    "ecosystem-react",
+    "react-component",
+    "bootstrap"
+  ],
+  "author": "Stephen J. Collings <stevoland@gmail.com>",
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "^0.14.9 || >=15.3.0",
+    "react-dom": "^0.14.9 || >=15.3.0"
+  },
+  "dependencies": {
+    "@babel/runtime-corejs2": "^7.0.0",
+    "classnames": "^2.2.5",
+    "dom-helpers": "^3.2.0",
+    "invariant": "^2.2.4",
+    "keycode": "^2.2.0",
+    "prop-types": "^15.6.1",
+    "prop-types-extra": "^1.0.1",
+    "react-is": ">=18.2.0",
+    "react-overlays": "^5.2.0",
+    "react-prop-types": "^0.4.0",
+    "react-transition-group": "^4.4.0",
+    "uncontrollable": "^5.0.0",
+    "warning": "^3.0.0"
+  }
+}

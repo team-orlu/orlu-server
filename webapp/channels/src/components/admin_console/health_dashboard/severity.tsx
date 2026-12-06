@@ -1,0 +1,51 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {defineMessages} from 'react-intl';
+
+import {
+    AlertCircleOutlineIcon,
+    AlertOutlineIcon,
+    CheckCircleOutlineIcon,
+    HelpCircleOutlineIcon,
+    InformationOutlineIcon,
+} from '@orlu/compass-icons/components';
+import type {HealthFindingSeverity} from '@orlu/types/health';
+
+import type {HealthFindingSection} from '@orlu/redux/utils/health_utils';
+
+export const severityMessages = defineMessages<HealthFindingSeverity>({
+    critical: {id: 'admin.health_dashboard.severity.critical', defaultMessage: 'Critical'},
+    warning: {id: 'admin.health_dashboard.severity.warning', defaultMessage: 'Warning'},
+    info: {id: 'admin.health_dashboard.severity.info', defaultMessage: 'Info'},
+});
+
+export const stateMessages = defineMessages({
+    resolved: {id: 'admin.health_dashboard.state.resolved', defaultMessage: 'Recently resolved'},
+    unknown: {id: 'admin.health_dashboard.state.unknown', defaultMessage: 'Unknown'},
+});
+
+const icons = {
+    critical: AlertCircleOutlineIcon,
+    warning: AlertOutlineIcon,
+    info: InformationOutlineIcon,
+    resolved: CheckCircleOutlineIcon,
+    unknown: HelpCircleOutlineIcon,
+};
+
+type Props = {
+    tone: HealthFindingSection;
+    size?: number;
+};
+
+export const ToneIcon = ({tone, size = 16}: Props) => {
+    const Icon = icons[tone];
+    return (
+        <Icon
+            size={size}
+            color='currentColor'
+            aria-hidden={true}
+        />
+    );
+};

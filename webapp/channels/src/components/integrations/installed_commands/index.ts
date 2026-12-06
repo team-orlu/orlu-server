@@ -1,0 +1,39 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {deleteCommand, regenCommandToken} from '@orlu/redux/actions/integrations';
+import {Permissions} from '@orlu/redux/constants';
+import {haveITeamPermission} from '@orlu/redux/selectors/entities/roles';
+
+import InstalledCommands from './installed_commands';
+
+type Props = {
+    team: {
+        id: string;
+    };
+};
+
+function mapStateToProps(state: GlobalState, ownProps: Props) {
+    const canManageOthersSlashCommands = haveITeamPermission(state, ownProps.team.id, Permissions.MANAGE_OTHERS_SLASH_COMMANDS);
+
+    return {
+        canManageOthersSlashCommands,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            regenCommandToken,
+            deleteCommand,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(InstalledCommands);

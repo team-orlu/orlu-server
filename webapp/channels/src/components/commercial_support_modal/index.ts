@@ -1,0 +1,28 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+
+import type {GlobalState} from 'types/store';
+
+import CommercialSupportModal from './commercial_support_modal';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const license = getLicense(state);
+    const isCloud = license.Cloud === 'true';
+    const showBannerWarning = (config.EnableFile !== 'true' || config.FileLevel !== 'DEBUG') && !(isCloud);
+    const packetContents = [
+        {id: 'basic.contents', label: 'Basic contents', selected: true, mandatory: true},
+        {id: 'basic.server.logs', label: 'Server logs', selected: true, mandatory: false},
+    ];
+
+    return {
+        showBannerWarning,
+        packetContents,
+    };
+}
+
+export default connect(mapStateToProps)(CommercialSupportModal);

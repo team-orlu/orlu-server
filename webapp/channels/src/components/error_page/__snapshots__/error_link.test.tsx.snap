@@ -1,0 +1,13 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`components/error_page/ErrorLink should match snapshot 1`] = `
+<div>
+  <a
+    href="https://docs.example.com/deployment/sso-gitlab.html"
+    rel="noopener noreferrer"
+    target="_blank"
+  >
+    GitLab
+  </a>
+</div>
+`;

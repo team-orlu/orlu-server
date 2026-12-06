@@ -1,0 +1,117 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {UserProfile} from '@orlu/types/users';
+
+import {addUserIdsForStatusFetchingPoll} from '@orlu/redux/actions/status_profile_polling';
+import {getStatusesByIds} from '@orlu/redux/actions/users';
+import {getCurrentChannelId} from '@orlu/redux/selectors/entities/channels';
+import {getIsUserStatusesConfigEnabled} from '@orlu/redux/selectors/entities/common';
+import {getPostsInCurrentChannel} from '@orlu/redux/selectors/entities/posts';
+import {getDirectShowPreferences} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import {loadCustomEmojisForCustomStatusesByUserIds} from 'actions/emoji_actions';
+
+import type {ActionFunc} from 'types/store';
+
+/**
+ * Adds the following users to the status pool for fetching their statuses:
+ * - All users of current channel with recent posts.
+ * - All users who have DMs open with the current user.
+ * - The current user.
+ */
+export function addVisibleUsersInCurrentChannelAndSelfToStatusPoll(): ActionFunc<boolean> {
+    return (dispatch, getState) => {
+        const state = getState();
+        const currentUserId = getCurrentUserId(state);
+        const currentChannelId = getCurrentChannelId(state);
+        const postsInChannel = getPostsInCurrentChannel(state);
+        const numberOfPostsVisibleInCurrentChannel = state.views.channel.postVisibility[currentChannelId] || 0;
+
+        const userIdsToFetchStatusFor = new Set<string>();
+
+        // We fetch for users who have recently posted in the current channel
+        if (postsInChannel && numberOfPostsVisibleInCurrentChannel > 0) {
+            const posts = postsInChannel.slice(0, numberOfPostsVisibleInCurrentChannel);
+            for (const post of posts) {
+                if (post.user_id && post.user_id !== currentUserId) {
+                    userIdsToFetchStatusFor.add(post.user_id);
+                }
+            }
+        }
+
+        // We also fetch for users who have DMs open with the current user
+        const directShowPreferences = getDirectShowPreferences(state);
+        for (const directShowPreference of directShowPreferences) {
+            if (directShowPreference.value === 'true') {
+                // This is the other user's id in the DM
+                userIdsToFetchStatusFor.add(directShowPreference.name);
+            }
+        }
+
+        // Add current user to the list to fetch status for
+        userIdsToFetchStatusFor.add(currentUserId);
+
+        // Both the users in the DM list and recent posts constitute for all the visible users in the current channel
+        const userIdsForStatus = Array.from(userIdsToFetchStatusFor);
+        if (userIdsForStatus.length > 0) {
+            dispatch(addUserIdsForStatusFetchingPoll(userIdsForStatus));
+        }
+
+        return {data: true};
+    };
+}
+
+export function loadStatusesForProfilesList(users: UserProfile[] | null): ActionFunc<boolean> {
+    return (dispatch) => {
+        if (users == null) {
+            return {data: false};
+        }
+
+        const statusesToLoad = [];
+        for (let i = 0; i < users.length; i++) {
+            statusesToLoad.push(users[i].id);
+        }
+
+        dispatch(loadStatusesByIds(statusesToLoad));
+
+        return {data: true};
+    };
+}
+
+export function loadStatusesByIds(userIds: string[]): ActionFunc {
+    return (dispatch, getState) => {
+        const state = getState();
+        const enabledUserStatuses = getIsUserStatusesConfigEnabled(state);
+
+        if (userIds.length === 0 || !enabledUserStatuses) {
+            return {data: false};
+        }
+
+        dispatch(getStatusesByIds(userIds));
+        dispatch(loadCustomEmojisForCustomStatusesByUserIds(userIds));
+        return {data: true};
+    };
+}
+
+export function loadProfilesMissingStatus(users: UserProfile[]): ActionFunc {
+    return (dispatch, getState) => {
+        const state = getState();
+        const enabledUserStatuses = getIsUserStatusesConfigEnabled(state);
+
+        const statuses = state.entities.users.statuses;
+
+        const missingStatusByIds = users.
+            filter((user) => !statuses[user.id]).
+            map((user) => user.id);
+
+        if (missingStatusByIds.length === 0 || !enabledUserStatuses) {
+            return {data: false};
+        }
+
+        dispatch(getStatusesByIds(missingStatusByIds));
+        dispatch(loadCustomEmojisForCustomStatusesByUserIds(missingStatusByIds));
+        return {data: true};
+    };
+}

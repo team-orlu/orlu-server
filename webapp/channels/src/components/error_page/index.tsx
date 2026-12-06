@@ -1,0 +1,25 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getCurrentUser} from '@orlu/redux/selectors/entities/common';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {isGuest} from '@orlu/redux/utils/user_utils';
+
+import type {GlobalState} from 'types/store';
+
+import ErrorPage from './error_page';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const user = getCurrentUser(state);
+
+    return {
+        siteName: config.SiteName,
+        asymmetricSigningPublicKey: config.AsymmetricSigningPublicKey,
+        isGuest: Boolean(user && isGuest(user.roles)),
+    };
+}
+
+export default connect(mapStateToProps)(ErrorPage);

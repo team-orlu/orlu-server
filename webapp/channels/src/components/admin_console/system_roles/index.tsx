@@ -1,0 +1,18 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import {getRoles} from '@orlu/redux/selectors/entities/roles_helpers';
+
+import type {GlobalState} from 'types/store';
+
+import SystemRoles from './system_roles';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        roles: getRoles(state),
+    };
+}
+
+export default connect(mapStateToProps)(SystemRoles);

@@ -1,0 +1,33 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {createOutgoingHook} from '@orlu/redux/actions/integrations';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+
+import type {GlobalState} from 'types/store';
+
+import AddOutgoingWebhook from './add_outgoing_webhook';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const enablePostUsernameOverride = config.EnablePostUsernameOverride === 'true';
+    const enablePostIconOverride = config.EnablePostIconOverride === 'true';
+    return {
+        enablePostUsernameOverride,
+        enablePostIconOverride,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            createOutgoingHook,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(AddOutgoingWebhook);

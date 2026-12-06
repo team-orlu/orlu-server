@@ -1,0 +1,48 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+
+import {
+    fireEvent,
+    renderWithContext,
+    screen,
+} from 'tests/react_testing_utils';
+
+import {WithTestMenuContext} from './menu_context_test';
+import {MenuItemExternalLink} from './menu_item_external_link';
+
+function renderExternalLinkItem() {
+    return renderWithContext(
+        <WithTestMenuContext>
+            <MenuItemExternalLink
+                href='https://docs.example.com/guides/administration.html'
+                labels={<span>{"Administrator's Guide"}</span>}
+            />
+        </WithTestMenuContext>,
+    );
+}
+
+describe('MenuItemExternalLink', () => {
+    it('renders as an anchor so the URL can be copied or opened in a new tab', () => {
+        renderExternalLinkItem();
+
+        const item = screen.getByRole('menuitem', {name: "Administrator's Guide"});
+
+        expect(item.tagName).toBe('A');
+        expect(item).toHaveAttribute('href', expect.stringContaining('https://docs.example.com/guides/administration.html'));
+        expect(item).toHaveAttribute('target', '_blank');
+        expect(item).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it.each(['Enter', ' '])('pressing %s activates the link once', (key) => {
+        renderExternalLinkItem();
+
+        const item = screen.getByRole('menuitem', {name: "Administrator's Guide"});
+        const clickSpy = jest.spyOn(item, 'click');
+
+        fireEvent.keyDown(item, {key});
+
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+});

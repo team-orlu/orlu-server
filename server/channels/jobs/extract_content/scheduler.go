@@ -1,0 +1,35 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package extract_content
+
+import (
+	"time"
+
+	"github.com/team-orlu/orlu-server/server/channels/jobs"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/request"
+)
+
+const schedFreq = 1 * time.Hour
+
+type Scheduler struct {
+	*jobs.PeriodicScheduler
+	jobServer *jobs.JobServer
+}
+
+func MakeScheduler(jobServer *jobs.JobServer) *Scheduler {
+	isEnabled := func(cfg *model.Config) bool {
+		return *cfg.FileSettings.ExtractContent
+	}
+	return &Scheduler{
+		PeriodicScheduler: jobs.NewPeriodicScheduler(jobServer, model.JobTypeExtractContent, schedFreq, isEnabled),
+		jobServer:         jobServer,
+	}
+}
+
+func (scheduler *Scheduler) ScheduleJob(rctx request.CTX, cfg *model.Config, pendingJobs bool, lastSuccessfulJob *model.Job) (*model.Job, *model.AppError) {
+	return scheduler.jobServer.CreateJob(rctx, model.JobTypeExtractContent, map[string]string{
+		catchupJobDataKey: "true",
+	})
+}

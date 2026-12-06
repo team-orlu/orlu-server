@@ -1,0 +1,45 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {PreferencesType} from '@orlu/types/preferences';
+
+import {savePreferences} from '@orlu/redux/actions/preferences';
+import {Preferences} from '@orlu/redux/constants';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {get} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import type {GlobalState} from 'types/store';
+
+import JoinLeaveSection from './join_leave_section';
+
+export type OwnProps = {
+    adminMode?: boolean;
+    userId: string;
+    userPreferences?: PreferencesType;
+};
+
+export function mapStateToProps(state: GlobalState, props: OwnProps) {
+    const config = getConfig(state);
+    const enableJoinLeaveMessage = config.EnableJoinLeaveMessageByDefault === 'true';
+    const userPreference = props.adminMode && props.userPreferences ? props.userPreferences : undefined;
+
+    return {
+        userId: props.adminMode ? props.userId : getCurrentUserId(state),
+        joinLeave: get(state, Preferences.CATEGORY_ADVANCED_SETTINGS, Preferences.ADVANCED_FILTER_JOIN_LEAVE, enableJoinLeaveMessage.toString(), userPreference),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            savePreferences,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(JoinLeaveSection);

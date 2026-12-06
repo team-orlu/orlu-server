@@ -1,0 +1,298 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+
+import type {ClientConfig, ClientLicense} from '@orlu/types/config';
+
+import {Client4} from '@orlu/redux/client';
+
+import AboutBuildModal from 'components/about_build_modal/about_build_modal';
+
+import {renderWithContext, screen, userEvent, waitFor} from 'tests/react_testing_utils';
+
+import AboutBuildModalCloud from './about_build_modal_cloud/about_build_modal_cloud';
+
+describe('components/AboutBuildModal', () => {
+    const RealDate: DateConstructor = Date;
+
+    function mockDate(date: Date) {
+        function mock() {
+            return new RealDate(date);
+        }
+        mock.now = () => date.getTime();
+        global.Date = mock as any;
+    }
+
+    let config: Partial<ClientConfig> = {};
+    let license: ClientLicense = {};
+    let socketStatus = {
+        connected: false,
+        serverHostname: '',
+    };
+
+    afterEach(() => {
+        global.Date = RealDate;
+        config = {};
+        license = {};
+        socketStatus = {
+            connected: false,
+            serverHostname: '',
+        };
+        jest.restoreAllMocks();
+    });
+
+    beforeEach(() => {
+        mockDate(new Date(2017, 6, 1));
+
+        // Mock the license load metric API call for all tests to prevent errors
+        jest.spyOn(Client4, 'getLicenseLoadMetric').mockResolvedValue({load: 0});
+
+        config = {
+            BuildEnterpriseReady: 'true',
+            Version: '3.6.0',
+            SchemaVersion: '77',
+            BuildNumber: '123456',
+            SQLDriverName: 'Postgres',
+            BuildHash: 'abcdef1234567890',
+            BuildHashEnterprise: '0123456789abcdef',
+            BuildDate: '21 January 2017',
+            TermsOfServiceLink: 'https://example.com/terms',
+            PrivacyPolicyLink: 'https://example.com/privacy',
+        };
+        license = {
+            IsLicensed: 'true',
+            Company: 'orlu',
+            SkuShortName: 'entry',
+        };
+        socketStatus = {
+            connected: true,
+            serverHostname: 'mock.localhost',
+        };
+    });
+
+    test('should match snapshot for enterprise edition', () => {
+        renderAboutBuildModal({config, license, socketStatus});
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: 3.6.0');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Database Schema Version: 77');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Build Number: 123456');
+        expect(screen.getByText('오를루 Entry')).toBeInTheDocument();
+        expect(screen.getByText('Modern communication from behind your firewall.')).toBeInTheDocument();
+        expect(screen.getByText('EE Build Hash: 0123456789abcdef', {exact: false})).toBeInTheDocument();
+        expect(screen.queryByText('Hostname: mock.localhost', {exact: false})).toBeInTheDocument();
+    });
+
+    test('should match snapshot for team edition', () => {
+        const teamConfig = {
+            ...config,
+            BuildEnterpriseReady: 'false',
+            BuildHashEnterprise: '',
+        };
+
+        renderAboutBuildModal({config: teamConfig, license: {}, socketStatus: {connected: false}});
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: 3.6.0');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Database Schema Version: 77');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Build Number: 123456');
+        expect(screen.getByText('오를루 Team Edition')).toBeInTheDocument();
+        expect(screen.getByText('All your team communication in one place, instantly searchable and accessible anywhere.')).toBeInTheDocument();
+        expect(screen.queryByText('EE Build Hash: 0123456789abcdef')).not.toBeInTheDocument();
+        expect(screen.queryByText('Hostname: disconnected', {exact: false})).toBeInTheDocument();
+    });
+
+    test('should match snapshot for cloud edition', () => {
+        if (license !== null) {
+            license.Cloud = 'true';
+        }
+
+        renderWithContext(
+            <AboutBuildModalCloud
+                config={config}
+                license={license}
+                show={true}
+                onExited={jest.fn()}
+                doHide={jest.fn()}
+            />,
+        );
+
+        expect(screen.getByText('오를루 Cloud')).toBeInTheDocument();
+        expect(screen.getByText('High-trust messaging for the enterprise')).toBeInTheDocument();
+        expect(screen.getByTestId('aboutModalVersion')).toHaveTextContent('orlu Version: 3.6.0');
+        expect(screen.getByText('0123456789abcdef', {exact: false})).toBeInTheDocument();
+    });
+
+    test('should show n/a if this is a dev build', () => {
+        const sameBuildConfig = {
+            ...config,
+            BuildEnterpriseReady: 'false',
+            BuildHashEnterprise: '',
+            Version: '3.6.0',
+            SchemaVersion: '77',
+            BuildNumber: 'dev',
+        };
+
+        renderAboutBuildModal({config: sameBuildConfig, license: {}, socketStatus: {connected: true}});
+
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: dev');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Database Schema Version: 77');
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Build Number: n/a');
+        expect(screen.getByText('오를루 Team Edition')).toBeInTheDocument();
+        expect(screen.getByText('All your team communication in one place, instantly searchable and accessible anywhere.')).toBeInTheDocument();
+        expect(screen.queryByText('EE Build Hash: 0123456789abcdef')).not.toBeInTheDocument();
+        expect(screen.queryByText('Hostname: server did not provide hostname', {exact: false})).toBeInTheDocument();
+    });
+
+    test('should call onExited callback when the modal is hidden', async () => {
+        const onExited = jest.fn();
+        const state = {
+            entities: {
+                general: {
+                    config: {},
+                    license: {
+                        Cloud: 'false',
+                    },
+                },
+                users: {
+                    currentUserId: 'currentUserId',
+                },
+            },
+        };
+
+        renderWithContext(
+            <AboutBuildModal
+                config={config}
+                license={license}
+                socketStatus={socketStatus}
+                onExited={onExited}
+            />,
+            state,
+        );
+
+        await userEvent.click(screen.getByText('Close'));
+        expect(onExited).toHaveBeenCalledTimes(1);
+    });
+
+    test('should show tos and privacy policy links from the config', () => {
+        renderAboutBuildModal({config, license, socketStatus});
+
+        expect(screen.getByRole('link', {name: 'Terms of Use'})).toHaveAttribute('href', 'https://example.com/terms');
+        expect(screen.getByRole('link', {name: 'Privacy Policy'})).toHaveAttribute('href', 'https://example.com/privacy');
+    });
+
+    test('should hide tos and privacy policy links when not configured', () => {
+        renderAboutBuildModal({config: {...config, TermsOfServiceLink: '', PrivacyPolicyLink: ''}, license, socketStatus});
+
+        expect(screen.queryByRole('link', {name: 'Terms of Use'})).not.toBeInTheDocument();
+        expect(screen.queryByRole('link', {name: 'Privacy Policy'})).not.toBeInTheDocument();
+    });
+
+    test('should show load metric when license is loaded and API returns data', async () => {
+        // Override the global mock for this specific test
+        jest.spyOn(Client4, 'getLicenseLoadMetric').mockResolvedValue({load: 75});
+
+        renderAboutBuildModal({
+            license: {
+                IsLicensed: 'true',
+                Company: 'orlu',
+            },
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('aboutModalVersionInfo')).toBeInTheDocument();
+            expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Load Metric: 75');
+        });
+    });
+
+    test('should not show load metric when API returns zero', async () => {
+        // This uses the mock set in beforeEach that returns load: 0
+        renderAboutBuildModal();
+
+        // Wait for any async operations to complete
+        await waitFor(() => {
+            expect(Client4.getLicenseLoadMetric).toHaveBeenCalled();
+        });
+
+        expect(screen.getByTestId('aboutModalVersionInfo')).not.toHaveTextContent('Load Metric:');
+    });
+
+    test('should handle API errors gracefully', async () => {
+        // Temporarily suppress console.error for this test
+        console.error = jest.fn();
+
+        // Mock the API call to throw an error
+        jest.spyOn(Client4, 'getLicenseLoadMetric').mockRejectedValue(new Error('API error'));
+
+        renderAboutBuildModal();
+
+        // Wait for the API call to be made
+        await waitFor(() => {
+            expect(Client4.getLicenseLoadMetric).toHaveBeenCalled();
+        });
+
+        // The error should be logged but not cause the component to crash
+        expect(console.error).toHaveBeenCalled();
+        expect(screen.getByTestId('aboutModalVersionInfo')).not.toHaveTextContent('Load Metric:');
+    });
+
+    test('should show FIPS indicator when IsFipsEnabled is true', () => {
+        const fipsConfig = {
+            ...config,
+            IsFipsEnabled: 'true',
+        };
+
+        renderAboutBuildModal({config: fipsConfig});
+
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: 3.6.0 (FIPS)');
+    });
+
+    test('should not show FIPS indicator when IsFipsEnabled is false', () => {
+        const nonFipsConfig = {
+            ...config,
+            IsFipsEnabled: 'false',
+        };
+
+        renderAboutBuildModal({config: nonFipsConfig});
+
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: 3.6.0');
+        expect(screen.getByTestId('aboutModalVersionInfo')).not.toHaveTextContent('(FIPS)');
+    });
+
+    test('should not show FIPS indicator when IsFipsEnabled is not set', () => {
+        const nonFipsConfig = {
+            ...config,
+        };
+
+        renderAboutBuildModal({config: nonFipsConfig});
+
+        expect(screen.getByTestId('aboutModalVersionInfo')).toHaveTextContent('Server Version: 3.6.0');
+        expect(screen.getByTestId('aboutModalVersionInfo')).not.toHaveTextContent('(FIPS)');
+    });
+
+    function renderAboutBuildModal(props = {}) {
+        const onExited = jest.fn();
+        const show = true;
+
+        const allProps = {
+            show,
+            onExited,
+            config,
+            license,
+            socketStatus,
+            ...props,
+        };
+
+        // Create state with the config and license for useExternalLink hook to access
+        const state = {
+            entities: {
+                general: {
+                    config: allProps.config,
+                    license: allProps.license,
+                },
+                users: {
+                    currentUserId: '',
+                },
+            },
+        };
+
+        return renderWithContext(<AboutBuildModal {...allProps}/>, state);
+    }
+});

@@ -1,0 +1,37 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {AnyAction, Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {getCommands} from '@orlu/redux/selectors/entities/integrations';
+import {getUsers} from '@orlu/redux/selectors/entities/users';
+
+import {loadCommandsAndProfilesForTeam} from 'actions/integration_actions';
+
+import CommandsContainer from './commands_container';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const enableCommands = config.EnableCommands === 'true';
+
+    return {
+        commands: Object.values(getCommands(state)),
+        users: getUsers(state),
+        enableCommands,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch<AnyAction>) {
+    return {
+        actions: bindActionCreators({
+            loadCommandsAndProfilesForTeam,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(CommandsContainer);

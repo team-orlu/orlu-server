@@ -1,0 +1,11 @@
+with-expecter: false
+packages:
+  github.com/team-orlu/orlu-server/server/channels/app/platform:
+    config:
+      dir: "channels/app/platform/mocks"
+      filename: "{{.InterfaceName}}.go"
+      mockname: "{{.InterfaceName}}"
+      outpkg: mocks
+      note: "Regenerate this file using `make platform-mocks`."
+    interfaces:
+      SuiteIFace:

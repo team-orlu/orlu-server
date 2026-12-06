@@ -1,0 +1,64 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+
+import type {Reaction as ReactionType} from '@orlu/types/reactions';
+import type {GlobalState} from '@orlu/types/store';
+import type {UserProfile} from '@orlu/types/users';
+
+import {createSelector} from '@orlu/redux/selectors/create_selector';
+import {getTeammateNameDisplaySetting} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId, makeGetProfilesForReactions} from '@orlu/redux/selectors/entities/users';
+import {displayUsername} from '@orlu/redux/utils/user_utils';
+
+import * as Utils from 'utils/utils';
+
+import ReactionTooltip from './reaction_tooltip';
+
+type OwnProps = {
+    reactions: ReactionType[];
+};
+
+export const makeGetNamesOfUsers = () => createSelector(
+    'makeGetNamesOfUsers',
+    (state: GlobalState, reactions: ReactionType[]) => reactions,
+    getCurrentUserId,
+    makeGetProfilesForReactions(),
+    getTeammateNameDisplaySetting,
+    (reactions: ReactionType[], currentUserId: string, profiles: UserProfile[], teammateNameDisplay: string) => {
+        // Sort users by who reacted first with "you" being first if the current user reacted
+
+        let currentUserReacted = false;
+        const sortedReactions = reactions.sort((a, b) => a.create_at - b.create_at);
+        const users = sortedReactions.reduce((accumulator, current) => {
+            if (current.user_id === currentUserId) {
+                currentUserReacted = true;
+            } else {
+                const user = profiles.find((u) => u.id === current.user_id);
+                if (user) {
+                    accumulator.push(displayUsername(user, teammateNameDisplay));
+                }
+            }
+            return accumulator;
+        }, [] as string[]);
+
+        if (currentUserReacted) {
+            users.unshift(Utils.localizeMessage({id: 'reaction.you', defaultMessage: 'You'}));
+        }
+
+        return users;
+    },
+);
+
+function makeMapStateToProps() {
+    const getNamesOfUsers = makeGetNamesOfUsers();
+
+    return (state: GlobalState, ownProps: OwnProps) => {
+        return {
+            users: getNamesOfUsers(state, ownProps.reactions),
+        };
+    };
+}
+
+export default connect(makeMapStateToProps)(ReactionTooltip);

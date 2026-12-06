@@ -1,0 +1,124 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {LogLevel} from '@orlu/types/client4';
+import type {ClientConfig} from '@orlu/types/config';
+import type {SystemSetting} from '@orlu/types/general';
+
+import {GeneralTypes} from '@orlu/redux/action_types';
+import {Client4} from '@orlu/redux/client';
+import type {ActionFuncAsync} from '@orlu/redux/types/actions';
+
+import {bindClientFunc, forceLogoutIfNecessary} from './helpers';
+import {loadRolesIfNeeded} from './roles';
+
+export function getClientConfig(): ActionFuncAsync<ClientConfig> {
+    return async (dispatch, getState) => {
+        let data;
+        try {
+            data = await Client4.getClientConfig();
+        } catch (error) {
+            forceLogoutIfNecessary(error, dispatch, getState);
+            return {error};
+        }
+
+        Client4.setEnableLogging(data.EnableDeveloper === 'true');
+        Client4.setDiagnosticId(data.DiagnosticId);
+
+        dispatch({type: GeneralTypes.CLIENT_CONFIG_RECEIVED, data});
+
+        return {data};
+    };
+}
+
+export function getLicenseConfig() {
+    return bindClientFunc({
+        clientFunc: Client4.getClientLicenseOld,
+        onSuccess: [GeneralTypes.CLIENT_LICENSE_RECEIVED],
+    });
+}
+
+export function getCustomProfileAttributeFields() {
+    return bindClientFunc({
+        clientFunc: Client4.getCustomProfileAttributeFields,
+        onSuccess: [GeneralTypes.CUSTOM_PROFILE_ATTRIBUTE_FIELDS_RECEIVED],
+    });
+}
+
+export function logClientError(message: string, level = LogLevel.Error) {
+    return bindClientFunc({
+        clientFunc: Client4.logClientError,
+        onRequest: GeneralTypes.LOG_CLIENT_ERROR_REQUEST,
+        onSuccess: GeneralTypes.LOG_CLIENT_ERROR_SUCCESS,
+        onFailure: GeneralTypes.LOG_CLIENT_ERROR_FAILURE,
+        params: [
+            message,
+            level,
+        ],
+    });
+}
+
+export function setServerVersion(serverVersion: string): ActionFuncAsync {
+    return async (dispatch) => {
+        dispatch({type: GeneralTypes.RECEIVED_SERVER_VERSION, data: serverVersion});
+        dispatch(loadRolesIfNeeded([]));
+
+        return {data: true};
+    };
+}
+
+export function setUrl(url: string) {
+    Client4.setUrl(url);
+    return true;
+}
+
+// accompanying "set" happens as part of Client4.completeSetup
+export function getFirstAdminSetupComplete(): ActionFuncAsync<SystemSetting> {
+    return async (dispatch, getState) => {
+        let data;
+        try {
+            data = await Client4.getFirstAdminSetupComplete();
+        } catch (error) {
+            forceLogoutIfNecessary(error, dispatch, getState);
+            return {error};
+        }
+
+        data = JSON.parse(data.value);
+        dispatch({type: GeneralTypes.FIRST_ADMIN_COMPLETE_SETUP_RECEIVED, data});
+        return {data};
+    };
+}
+
+export function checkCWSAvailability(): ActionFuncAsync {
+    return async (dispatch, getState) => {
+        const state = getState();
+        const config = state.entities.general.config;
+        const isEnterpriseReady = config.BuildEnterpriseReady === 'true';
+
+        if (!isEnterpriseReady) {
+            dispatch({type: GeneralTypes.CWS_AVAILABILITY_CHECK_SUCCESS, data: 'not_applicable'});
+            return {data: 'not_applicable'};
+        }
+
+        dispatch({type: GeneralTypes.CWS_AVAILABILITY_CHECK_REQUEST});
+
+        try {
+            const response = await Client4.cwsAvailabilityCheck();
+            const status = response.status;
+            dispatch({type: GeneralTypes.CWS_AVAILABILITY_CHECK_SUCCESS, data: status});
+            return {data: status};
+        } catch {
+            dispatch({type: GeneralTypes.CWS_AVAILABILITY_CHECK_FAILURE});
+            return {data: 'unavailable'};
+        }
+    };
+}
+
+export default {
+    getClientConfig,
+    getLicenseConfig,
+    getCustomProfileAttributeFields,
+    logClientError,
+    setServerVersion,
+    setUrl,
+};

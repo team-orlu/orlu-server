@@ -1,0 +1,46 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {ChannelWithTeamData} from '@orlu/types/channels';
+
+import {getAllChannelsWithCount as getData, searchAllChannels} from '@orlu/redux/actions/channels';
+import {createSelector} from '@orlu/redux/selectors/create_selector';
+import {getAllChannels} from '@orlu/redux/selectors/entities/channels';
+
+import {Constants} from 'utils/constants';
+
+import type {GlobalState} from 'types/store';
+
+import List from './channel_list';
+
+const compareByDisplayName = (a: {display_name: string}, b: {display_name: string}) => a.display_name.localeCompare(b.display_name);
+
+const getSortedListOfChannels = createSelector(
+    'getSortedListOfChannels',
+    getAllChannels,
+    (teams) => Object.values(teams).
+        filter((c) => (c.type === Constants.OPEN_CHANNEL || c.type === Constants.PRIVATE_CHANNEL)).
+        sort(compareByDisplayName),
+);
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        data: getSortedListOfChannels(state) as ChannelWithTeamData[],
+        total: state.entities.channels.totalCount,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getData,
+            searchAllChannels,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(List);

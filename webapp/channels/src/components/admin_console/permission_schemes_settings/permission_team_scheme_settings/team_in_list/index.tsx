@@ -1,0 +1,29 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getTeamStats as loadTeamStats} from '@orlu/redux/actions/teams';
+import {getTeamStats} from '@orlu/redux/selectors/entities/teams';
+
+import TeamInList from './team_in_list';
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        stats: getTeamStats(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            loadTeamStats,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(TeamInList);

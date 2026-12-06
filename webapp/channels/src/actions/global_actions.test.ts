@@ -1,0 +1,662 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {Team} from '@orlu/types/teams';
+import type {UserProfile} from '@orlu/types/users';
+
+import {redirectUserToDefaultTeam, toggleSideBarRightMenuAction, getTeamRedirectChannelIfIsAccesible} from 'actions/global_actions';
+import {close as closeLhs} from 'actions/views/lhs';
+import {closeRightHandSide, closeMenu as closeRhsMenu} from 'actions/views/rhs';
+import LocalStorageStore from 'stores/local_storage_store';
+import reduxStore from 'stores/redux_store';
+
+import mockStore from 'tests/test_store';
+import {getHistory} from 'utils/browser_history';
+
+const getState = jest.mocked(reduxStore.getState);
+
+jest.mock('actions/views/rhs', () => ({
+    closeMenu: jest.fn(),
+    closeRightHandSide: jest.fn(),
+}));
+
+jest.mock('actions/views/lhs', () => ({
+    close: jest.fn(),
+}));
+
+jest.mock('@orlu/redux/actions/users', () => ({
+    loadMe: () => ({type: 'MOCK_RECEIVED_ME'}),
+}));
+
+jest.mock('stores/redux_store', () => {
+    return {
+        dispatch: jest.fn(),
+        getState: jest.fn(),
+    };
+});
+
+describe('actions/global_actions', () => {
+    describe('redirectUserToDefaultTeam', () => {
+        it('should redirect to /select_team when no team is available', async () => {
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                    },
+                    teams: {
+                        teams: {},
+                        myMembers: {},
+                    },
+                    channels: {
+                        myMembers: {},
+                        channels: {},
+                        channelsInTeam: {},
+                    },
+                    users: {
+                        currentUserId: 'user1',
+                        profiles: {
+                            user1: {
+                                id: 'user1',
+                                roles: '',
+                            },
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenCalledWith('/select_team');
+        });
+
+        it.each([
+            [false, '/preparing-workspace'],
+            [true, '/select_team'],
+        ])('first admin without teams, setup complete=%s, should redirect to %s', async (firstAdminCompleteSetup, expected) => {
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {DefaultClientLocale: 'en', EnableOnboardingFlow: 'true'},
+                        firstAdminCompleteSetup,
+                    },
+                    teams: {teams: {}, myMembers: {}},
+                    channels: {myMembers: {}, channels: {}, channelsInTeam: {}},
+                    users: {
+                        currentUserId: 'user1',
+                        profiles: {user1: {id: 'user1', roles: 'system_admin system_user', create_at: 1}},
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenLastCalledWith(expected);
+        });
+
+        it('should redirect to last viewed channel in the last viewed team when the user have access to that team', async () => {
+            const userId = 'user1';
+            LocalStorageStore.setPreviousTeamId(userId, 'team2');
+            LocalStorageStore.setPreviousChannelName(userId, 'team1', 'channel-in-team-1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team2', 'channel-in-team-2');
+
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                        serverVersion: '5.16.0',
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                            'channel-in-team-1': {},
+                            'channel-in-team-2': {},
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1']),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, roles: 'system_guest'},
+                        },
+                    },
+                    roles: {
+                        roles: {
+                            system_guest: {
+                                permissions: [],
+                            },
+                            team_guest: {
+                                permissions: [],
+                            },
+                            channel_guest: {
+                                permissions: [],
+                            },
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenCalledWith('/team2/channels/channel-in-team-2');
+        });
+
+        it('should redirect to last channel on first team with channels when the user have no channels in the current team', async () => {
+            const userId = 'user1';
+            LocalStorageStore.setPreviousTeamId(userId, 'team1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team1', 'channel-in-team-1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team2', 'channel-in-team-2');
+
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                        serverVersion: '5.16.0',
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                            'channel-in-team-2': {},
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1']),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, roles: 'system_guest'},
+                        },
+                    },
+                    roles: {
+                        roles: {
+                            system_guest: {
+                                permissions: [],
+                            },
+                            team_guest: {
+                                permissions: [],
+                            },
+                            channel_guest: {
+                                permissions: [],
+                            },
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenCalledWith('/team2/channels/channel-in-team-2');
+        });
+
+        it('should redirect to /select_team when the user have no channels in the any of his teams', async () => {
+            const userId = 'user1';
+            LocalStorageStore.setPreviousTeamId(userId, 'team1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team1', 'channel-in-team-1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team2', 'channel-in-team-2');
+
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                        serverVersion: '5.16.0',
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1']),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, roles: 'system_guest'},
+                        },
+                    },
+                    roles: {
+                        roles: {
+                            system_guest: {
+                                permissions: [],
+                            },
+                            team_guest: {
+                                permissions: [],
+                            },
+                            channel_guest: {
+                                permissions: [],
+                            },
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenCalledWith('/select_team');
+        });
+
+        it('should do nothing if there is not current user', async () => {
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    users: {
+                        profiles: {
+                            user1: {id: 'user1', roles: 'system_guest'},
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).not.toHaveBeenCalled();
+        });
+
+        it('should redirect to direct message if that\'s the most recently used', async () => {
+            const userId = 'user1';
+            const teamId = 'team1';
+            const user2 = 'user2';
+            const directChannelId = `${userId}__${user2}`;
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                            TeammateNameDisplay: 'username',
+                        },
+                        serverVersion: '5.16.0',
+                    },
+                    preferences: {
+                        myPreferences: {},
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                            'channel-in-team-1': {},
+                            'channel-in-team-2': {},
+                            [directChannelId]: {},
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                                type: 'O',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                                type: 'O',
+                            },
+                            [directChannelId]: {
+                                id: directChannelId,
+                                team_id: '',
+                                name: directChannelId,
+                                type: 'D',
+                                teammate_id: 'user2',
+                            },
+                            'group-channel': {
+                                id: 'group-channel',
+                                name: 'group-channel',
+                                team_id: 'team1',
+                                type: 'G',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1', directChannelId]),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, username: userId, roles: 'system_guest'},
+                            [user2]: {id: user2, username: user2, roles: 'system_guest'},
+                        },
+                    },
+                    roles: {
+                        roles: {
+                            system_guest: {
+                                permissions: [],
+                            },
+                            team_guest: {
+                                permissions: [],
+                            },
+                            channel_guest: {
+                                permissions: [],
+                            },
+                        },
+                    },
+                },
+            });
+            getState.mockImplementation(store.getState);
+            LocalStorageStore.setPreviousTeamId(userId, teamId);
+            LocalStorageStore.setPreviousChannelName(userId, teamId, directChannelId);
+
+            const result = await getTeamRedirectChannelIfIsAccesible({id: userId} as UserProfile, {id: teamId} as Team);
+            expect(result?.id).toBe(directChannelId);
+        });
+
+        describe('last visited DM lookup by team', () => {
+            const userId = 'user1';
+            const dmName = `${userId}__user2`;
+
+            const run = async (dms: Record<string, {team_id: string}>) => {
+                const channels: Record<string, any> = {
+                    'channel-in-team-1': {id: 'channel-in-team-1', team_id: 'team1', name: 'channel-in-team-1', type: 'O'},
+                };
+                Object.entries(dms).forEach(([id, dm]) => {
+                    channels[id] = {id, team_id: dm.team_id, name: dmName, type: 'D'};
+                });
+                const store = mockStore({
+                    entities: {
+                        general: {config: {DefaultClientLocale: 'en', TeammateNameDisplay: 'username'}, serverVersion: '5.16.0'},
+                        preferences: {myPreferences: {}},
+                        teams: {
+                            teams: {team1: {id: 'team1', name: 'team1', delete_at: 0}},
+                            myMembers: {team1: {team_id: 'team1'}},
+                        },
+                        channels: {
+                            myMembers: Object.fromEntries(['channel-in-team-1', ...Object.keys(dms)].map((id) => [id, {}])),
+                            channels,
+                            channelsInTeam: {team1: new Set(['channel-in-team-1'])},
+                        },
+                        users: {
+                            currentUserId: userId,
+                            profiles: {[userId]: {id: userId, username: userId, roles: 'system_guest'}},
+                        },
+                        roles: {roles: {system_guest: {permissions: []}, team_guest: {permissions: []}, channel_guest: {permissions: []}}},
+                    },
+                });
+                getState.mockImplementation(store.getState);
+                LocalStorageStore.setPreviousChannelName(userId, 'team1', dmName);
+                return getTeamRedirectChannelIfIsAccesible({id: userId} as UserProfile, {id: 'team1'} as Team);
+            };
+
+            it('finds a last visited bot DM (no team)', async () => {
+                const result = await run({botdm: {team_id: ''}});
+                expect(result?.id).toBe('botdm');
+            });
+
+            it('does not return the same-name DM of another team', async () => {
+                const result = await run({otherdm: {team_id: 'team2'}});
+                expect(result?.id).not.toBe('otherdm');
+            });
+        });
+
+        it('should redirect to group message if that\'s the most recently used', async () => {
+            const userId = 'user1';
+            const teamId = 'team1';
+            const user2 = 'user2';
+            const directChannelId = `${userId}__${user2}`;
+            const groupChannelId = 'group-channel';
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                            TeammateNameDisplay: 'username',
+                        },
+                        serverVersion: '5.16.0',
+                    },
+                    preferences: {
+                        myPreferences: {},
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                            'channel-in-team-1': {},
+                            'channel-in-team-2': {},
+                            [directChannelId]: {},
+                            [groupChannelId]: {},
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                                type: 'O',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                                type: 'O',
+                            },
+                            [directChannelId]: {
+                                id: directChannelId,
+                                team_id: '',
+                                name: directChannelId,
+                                type: 'D',
+                                teammate_id: 'user2',
+                            },
+                            [groupChannelId]: {
+                                id: groupChannelId,
+                                name: groupChannelId,
+                                team_id: 'team1',
+                                type: 'G',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1', directChannelId, groupChannelId]),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, username: userId, roles: 'system_guest'},
+                            [user2]: {id: user2, username: user2, roles: 'system_guest'},
+                        },
+                    },
+                    roles: {
+                        roles: {
+                            system_guest: {
+                                permissions: [],
+                            },
+                            team_guest: {
+                                permissions: [],
+                            },
+                            channel_guest: {
+                                permissions: [],
+                            },
+                        },
+                    },
+                },
+            });
+            getState.mockImplementation(store.getState);
+            LocalStorageStore.setPreviousTeamId(userId, teamId);
+            LocalStorageStore.setPreviousChannelName(userId, teamId, groupChannelId);
+
+            const result = await getTeamRedirectChannelIfIsAccesible({id: userId} as UserProfile, {id: teamId} as Team);
+            expect(result?.id).toBe(groupChannelId);
+        });
+
+        it('should redirect to last channel on first team when current team is no longer available', async () => {
+            const userId = 'user1';
+            LocalStorageStore.setPreviousTeamId(userId, 'non-existent');
+            LocalStorageStore.setPreviousChannelName(userId, 'team1', 'channel-in-team-1');
+            LocalStorageStore.setPreviousChannelName(userId, 'team2', 'channel-in-team-2');
+
+            const store = mockStore({
+                entities: {
+                    general: {
+                        config: {
+                            DefaultClientLocale: 'en',
+                        },
+                    },
+                    teams: {
+                        teams: {
+                            team1: {id: 'team1', display_name: 'Team 1', name: 'team1', delete_at: 0},
+                            team2: {id: 'team2', display_name: 'Team 2', name: 'team2', delete_at: 0},
+                        },
+                        myMembers: {
+                            team1: {team_id: 'team1'},
+                            team2: {team_id: 'team2'},
+                        },
+                    },
+                    channels: {
+                        myMembers: {
+                            'channel-in-team-1': {},
+                            'channel-in-team-2': {},
+                        },
+                        channels: {
+                            'channel-in-team-1': {
+                                id: 'channel-in-team-1',
+                                team_id: 'team1',
+                                name: 'channel-in-team-1',
+                            },
+                            'channel-in-team-2': {
+                                id: 'channel-in-team-2',
+                                team_id: 'team2',
+                                name: 'channel-in-team-2',
+                            },
+                        },
+                        channelsInTeam: {
+                            team1: new Set(['channel-in-team-1']),
+                            team2: new Set(['channel-in-team-2']),
+                        },
+                    },
+                    users: {
+                        currentUserId: userId,
+                        profiles: {
+                            [userId]: {id: userId, roles: ''},
+                        },
+                    },
+                },
+            });
+
+            getState.mockImplementation(store.getState);
+
+            await redirectUserToDefaultTeam();
+            expect(getHistory().push).toHaveBeenCalledWith('/team1/channels/channel-in-team-1');
+        });
+    });
+
+    test('toggleSideBarRightMenuAction', () => {
+        const dispatchMock = (arg: any) => {
+            if (typeof arg === 'function') {
+                arg(dispatchMock);
+            }
+        };
+        dispatchMock(toggleSideBarRightMenuAction());
+        expect(closeRhsMenu).toHaveBeenCalled();
+        expect(closeRightHandSide).toHaveBeenCalled();
+        expect(closeLhs).toHaveBeenCalled();
+    });
+});

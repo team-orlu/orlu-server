@@ -1,0 +1,15 @@
+# Mac OSX
+.DS_Store
+
+# VIM
+*.swp
+
+# Build
+v4/html/index.html
+*orlu-openapi-v3.yaml
+*orlu-openapi-v4.yaml
+.npminstall
+node_modules
+
+# IDEs
+.idea/

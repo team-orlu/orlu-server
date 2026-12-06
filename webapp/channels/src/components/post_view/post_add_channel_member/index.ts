@@ -1,0 +1,59 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {addChannelMember} from '@orlu/redux/actions/channels';
+import {removePost} from '@orlu/redux/actions/posts';
+import {getChannel} from '@orlu/redux/selectors/entities/channels';
+import {getPost} from '@orlu/redux/selectors/entities/posts';
+import {getCurrentUser} from '@orlu/redux/selectors/entities/users';
+
+import {isMembershipPolicyEnforced} from 'utils/channel_utils';
+
+import PostAddChannelMember from './post_add_channel_member';
+
+type OwnProps = {
+    postId: string;
+    userIds: string[];
+};
+
+function mapStateToProps(state: GlobalState, ownProps: OwnProps) {
+    const post = getPost(state, ownProps.postId) || {};
+    let channelType = '';
+    let isPolicyEnforced = false;
+    if (post && post.channel_id) {
+        const channel = getChannel(state, post.channel_id);
+        if (channel && channel.type) {
+            channelType = channel.type;
+
+            // Suppress the "Add to channel" affordance only for channels
+            // whose policy controls membership. Permission-only policies
+            // (e.g. file upload restrictions) leave membership unchanged
+            // and so must keep the affordance available.
+            isPolicyEnforced = isMembershipPolicyEnforced(channel);
+        }
+    }
+
+    return {
+        channelType,
+        currentUser: getCurrentUser(state),
+        post,
+        isPolicyEnforced,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            addChannelMember,
+            removePost,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(PostAddChannelMember);

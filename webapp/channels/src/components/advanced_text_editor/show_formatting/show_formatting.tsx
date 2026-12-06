@@ -1,0 +1,53 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import classNames from 'classnames';
+import React, {memo, type JSX} from 'react';
+import {useIntl} from 'react-intl';
+
+import {EyeOutlineIcon} from '@orlu/compass-icons/components';
+import {WithTooltip} from '@orlu/shared/components/tooltip';
+
+import KeyboardShortcutSequence, {KEYBOARD_SHORTCUTS} from 'components/keyboard_shortcuts/keyboard_shortcuts_sequence';
+
+import {IconContainer} from '../formatting_bar/formatting_icon';
+
+interface ShowFormatProps {
+    onClick: (event: React.MouseEvent) => void;
+    active: boolean;
+}
+
+const ShowFormatting = (props: ShowFormatProps): JSX.Element => {
+    const {formatMessage} = useIntl();
+    const {onClick, active} = props;
+    const buttonAriaLabel = formatMessage({id: 'accessibility.button.preview', defaultMessage: 'preview'});
+    const iconAriaLabel = formatMessage({id: 'generic_icons.preview', defaultMessage: 'Eye Icon'});
+
+    return (
+        <WithTooltip
+            title={
+                <KeyboardShortcutSequence
+                    shortcut={KEYBOARD_SHORTCUTS.msgMarkdownPreview}
+                    hoistDescription={true}
+                    isInsideTooltip={true}
+                />
+            }
+        >
+            <IconContainer
+                type='button'
+                id='PreviewInputTextButton'
+                onClick={onClick}
+                aria-label={buttonAriaLabel}
+                className={classNames({active})}
+            >
+                <EyeOutlineIcon
+                    size={18}
+                    color={'currentColor'}
+                    aria-label={iconAriaLabel}
+                />
+            </IconContainer>
+        </WithTooltip>
+    );
+};
+
+export default memo(ShowFormatting);

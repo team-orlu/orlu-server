@@ -1,0 +1,392 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`components/SystemNotice should match snapshot for admin, admin notice 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__info"
+      >
+        <i
+          class="fa fa-eye"
+          title="Only visible to System Admins Icon"
+        />
+        Only visible to System Admins
+      </div>
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot for admin, regular notice 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot for regular user, admin and regular notice 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title2
+      </div>
+      some body2
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot for regular user, admin notice 1`] = `<div />`;
+
+exports[`components/SystemNotice should match snapshot for regular user, dismissed notice 1`] = `<div />`;
+
+exports[`components/SystemNotice should match snapshot for regular user, dont show again notice 1`] = `<div />`;
+
+exports[`components/SystemNotice should match snapshot for regular user, no notice 1`] = `<div />`;
+
+exports[`components/SystemNotice should match snapshot for regular user, regular notice 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot for show function returning false 1`] = `<div />`;
+
+exports[`components/SystemNotice should match snapshot for show function returning true 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot for with allowForget equal false 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        <svg
+          aria-label="orlu Logo"
+          enable-background="new 0 0 500 500"
+          role="img"
+          version="1.1"
+          viewBox="0 0 500 500"
+          x="0px"
+          y="0px"
+        >
+          <image
+            height="500"
+            href="test-file-stub"
+            width="500"
+          />
+        </svg>
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;
+
+exports[`components/SystemNotice should match snapshot when a custom icon is passed 1`] = `
+<div>
+  <div
+    class="system-notice bg--white"
+  >
+    <div
+      class="system-notice__logo"
+    >
+      <span>
+        icon
+      </span>
+    </div>
+    <div
+      class="system-notice__body"
+    >
+      <div
+        class="system-notice__title"
+      >
+        some title
+      </div>
+      some body
+      <div
+        class="system-notice__footer"
+      >
+        <button
+          class="btn btn-primary btn-sm"
+          id="systemnotice_remindme"
+        >
+          Remind Me Later
+        </button>
+        <button
+          class="btn btn-tertiary btn-sm"
+          id="systemnotice_dontshow"
+        >
+          Don't Show Again
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+`;

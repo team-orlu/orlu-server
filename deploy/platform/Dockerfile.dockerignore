@@ -1,0 +1,9 @@
+*
+!server
+!webapp
+!desktop-api-types
+**/node_modules
+**/.git
+webapp/channels/dist
+server/go.work
+server/go.work.sum

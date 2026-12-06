@@ -1,0 +1,29 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {AnyAction} from 'redux';
+import {combineReducers} from 'redux';
+
+import type {RequestStatusType} from '@orlu/types/requests';
+
+import {GeneralTypes} from '@orlu/redux/action_types';
+
+import {handleRequest, initialRequestState} from './helpers';
+
+function websocket(state: RequestStatusType = initialRequestState(), action: AnyAction): RequestStatusType {
+    if (action.type === GeneralTypes.WEBSOCKET_CLOSED) {
+        return initialRequestState();
+    }
+
+    return handleRequest(
+        GeneralTypes.WEBSOCKET_REQUEST,
+        GeneralTypes.WEBSOCKET_SUCCESS,
+        GeneralTypes.WEBSOCKET_FAILURE,
+        state,
+        action,
+    );
+}
+
+export default combineReducers({
+    websocket,
+});

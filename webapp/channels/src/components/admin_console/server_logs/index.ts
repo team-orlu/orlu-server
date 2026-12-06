@@ -1,0 +1,34 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {getLogs, getPlainLogs} from '@orlu/redux/actions/admin';
+import * as Selectors from '@orlu/redux/selectors/entities/admin';
+
+import type {GlobalState} from 'types/store';
+
+import Logs from './logs';
+
+function mapStateToProps(state: GlobalState) {
+    const config = Selectors.getConfig(state);
+
+    return {
+        logs: Selectors.getAllLogs(state),
+        plainLogs: Selectors.getPlainLogs(state),
+        isPlainLogs: config.LogSettings?.FileJson === false,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getLogs,
+            getPlainLogs,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(Logs);

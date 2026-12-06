@@ -1,0 +1,52 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {AppCall, AppCallRequest, AppCallResponse, AppCallValues, AppContext, AppExpand, AppSelectOption} from '@orlu/types/apps';
+
+import {AppCallResponseTypes} from '@orlu/redux/constants/apps';
+
+export function createCallContext(
+    appID: string,
+    location?: string,
+    channelID?: string,
+    teamID?: string,
+    postID?: string,
+    rootID?: string,
+): AppContext {
+    return {
+        app_id: appID,
+        location,
+        channel_id: channelID,
+        team_id: teamID,
+        post_id: postID,
+        root_id: rootID,
+    };
+}
+
+export function createCallRequest(
+    call: AppCall,
+    context: AppContext,
+    defaultExpand: AppExpand = {},
+    values?: AppCallValues,
+    rawCommand?: string,
+): AppCallRequest {
+    return {
+        ...call,
+        context,
+        values,
+        expand: {
+            ...defaultExpand,
+            ...call.expand,
+        },
+        raw_command: rawCommand,
+    };
+}
+
+export const makeCallErrorResponse = (errMessage: string): AppCallResponse<any> => {
+    return {
+        type: AppCallResponseTypes.ERROR,
+        text: errMessage,
+    };
+};
+
+export const filterEmptyOptions = (option: AppSelectOption) => option.value && !option.value.match(/^[ \t]+$/);

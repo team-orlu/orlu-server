@@ -1,0 +1,74 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {favoriteChannel, unfavoriteChannel} from '@orlu/redux/actions/channels';
+import {getTotalUsersStats} from '@orlu/redux/actions/users';
+import {isChannelInManagedCategory} from '@orlu/redux/selectors/entities/channel_categories';
+import {getCurrentChannel, getDirectTeammate, getMyCurrentChannelMembership, isCurrentChannelFavorite} from '@orlu/redux/selectors/entities/channels';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {get} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentTeam} from '@orlu/redux/selectors/entities/teams';
+import {getCurrentUser, getProfilesInCurrentChannel, getCurrentUserId, getUser, getTotalUsersStats as getTotalUsersStatsSelector} from '@orlu/redux/selectors/entities/users';
+
+import {getCurrentLocale} from 'selectors/i18n';
+import {getIsMobileView} from 'selectors/views/browser';
+
+import {Preferences} from 'utils/constants';
+import {getDisplayNameByUser} from 'utils/utils';
+
+import type {GlobalState} from 'types/store';
+
+import ChannelIntroMessage from './channel_intro_message';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const enableUserCreation = config.EnableUserCreation === 'true';
+    const isReadOnly = false;
+    const team = getCurrentTeam(state);
+    const channel = getCurrentChannel(state);
+    const channelMember = getMyCurrentChannelMembership(state);
+    const teammate = channel ? getDirectTeammate(state, channel.id) : undefined;
+    const currentUser = getCurrentUser(state);
+    const creator = channel ? getUser(state, channel.creator_id) : undefined;
+
+    const usersLimit = 10;
+
+    const stats = getTotalUsersStatsSelector(state) || {total_users_count: 0};
+
+    return {
+        currentUserId: getCurrentUserId(state),
+        channel,
+        fullWidth: get(state, Preferences.CATEGORY_DISPLAY_SETTINGS, Preferences.CHANNEL_DISPLAY_MODE, Preferences.CHANNEL_DISPLAY_MODE_DEFAULT) === Preferences.CHANNEL_DISPLAY_MODE_FULL_SCREEN,
+        locale: getCurrentLocale(state),
+        channelProfiles: getProfilesInCurrentChannel(state),
+        enableUserCreation,
+        isReadOnly,
+        isFavorite: isCurrentChannelFavorite(state),
+        isInManagedCategory: channel ? isChannelInManagedCategory(state, channel.id) : false,
+        teamIsGroupConstrained: Boolean(team?.group_constrained),
+        creatorName: getDisplayNameByUser(state, creator),
+        teammate,
+        teammateName: getDisplayNameByUser(state, teammate),
+        currentUser,
+        stats,
+        usersLimit,
+        channelMember,
+        isMobileView: getIsMobileView(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getTotalUsersStats,
+            favoriteChannel,
+            unfavoriteChannel,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(ChannelIntroMessage);

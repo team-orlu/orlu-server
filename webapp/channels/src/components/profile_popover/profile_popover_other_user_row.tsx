@@ -1,0 +1,198 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useEffect, useState} from 'react';
+import {FormattedMessage, useIntl} from 'react-intl';
+import {useSelector, useDispatch} from 'react-redux';
+
+import {Button as CompassButton} from '@orlu/compass-ui/components/button';
+import {Button} from '@orlu/shared/components/button';
+import type {GlobalState} from '@orlu/types/store';
+import type {UserProfile} from '@orlu/types/users';
+
+import {getFeatureFlagValue} from '@orlu/redux/selectors/entities/general';
+import {isBasicSafetyEnabled, isUserBlocked} from '@orlu/redux/selectors/entities/user_blocks';
+
+import {canUserDirectMessage} from 'actions/user_actions';
+import {openModal} from 'actions/views/modals';
+
+import BlockUserModal, {BLOCK_USER_MODAL_ID} from 'components/blocked_users/block_user_modal';
+import ProfilePopoverAddToChannel from 'components/profile_popover/profile_popover_add_to_channel';
+import {blockLabel} from 'components/safety_reports/messages';
+
+type Props = {
+    user: UserProfile;
+    currentUserId: string;
+    haveOverrideProp: boolean;
+    handleShowDirectChannel: (e: React.MouseEvent<HTMLButtonElement>) => void;
+    returnFocus: () => void;
+    handleCloseModals: () => void;
+    hide?: () => void;
+};
+
+const ProfilePopoverOtherUserRow = ({
+    currentUserId,
+    haveOverrideProp,
+    user,
+    handleShowDirectChannel,
+    handleCloseModals,
+    returnFocus,
+    hide,
+}: Props) => {
+    const intl = useIntl();
+    const dispatch = useDispatch();
+
+    const canBlock = useSelector((state: GlobalState) => isBasicSafetyEnabled(state) && !isUserBlocked(state, user.id));
+    const [canMessage, setCanMessage] = useState<boolean | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const isSharedChannelsDMsEnabled = useSelector((state: GlobalState) => {
+        return getFeatureFlagValue(state, 'EnableSharedChannelsDMs') === 'true';
+    });
+
+    // Check if this user can be messaged directly using server-side validation
+    useEffect(() => {
+        const checkCanMessage = async () => {
+            if (!user.remote_id) {
+                // Local users can always be messaged
+                setCanMessage(true);
+                return;
+            }
+
+            if (!isSharedChannelsDMsEnabled) {
+                // Feature disabled - don't allow remote user messaging
+                setCanMessage(false);
+                return;
+            }
+
+            setIsLoading(true);
+            try {
+                const result = await dispatch(canUserDirectMessage(currentUserId, user.id));
+                if (result.data) {
+                    setCanMessage(result.data.can_dm);
+                } else {
+                    setCanMessage(false);
+                }
+            } catch {
+                // Error checking DM permissions
+                setCanMessage(false);
+            } finally {
+                setIsLoading(false);
+            }
+        };
+
+        checkCanMessage();
+    }, [dispatch, currentUserId, user.id, user.remote_id, isSharedChannelsDMsEnabled]);
+
+    if (user.id === currentUserId || haveOverrideProp) {
+        return null;
+    }
+
+    // For remote users, we need to check permissions; for local users, always show
+    const isRemoteUser = Boolean(user.remote_id);
+    const shouldShowButton = !isRemoteUser || (isSharedChannelsDMsEnabled && canMessage !== null);
+
+    return (
+        <div className='user-popover__bottom-row-container'>
+            {shouldShowButton && (
+                <>
+                    {isLoading ? (
+                        <Button
+                            type='button'
+                            emphasis='primary'
+                            size='sm'
+                            className='disabled'
+                            disabled={true}
+                        >
+                            <i
+                                className='icon icon-loading'
+                                aria-hidden='true'
+                            />
+                            <FormattedMessage
+                                id='user_profile.send.dm.checking'
+                                defaultMessage='Checking...'
+                            />
+                        </Button>
+                    ) : (
+                        <>
+                            {canMessage ? (
+                                <Button
+                                    type='button'
+                                    emphasis='primary'
+                                    size='sm'
+                                    onClick={handleShowDirectChannel}
+                                    aria-label={intl.formatMessage({
+                                        id: 'user_profile.send.dm.aria_label',
+                                        defaultMessage: 'Send message to {user}',
+                                    }, {user: user.username})}
+                                >
+                                    <i
+                                        className='icon icon-send'
+                                        aria-hidden='true'
+                                    />
+                                    <FormattedMessage
+                                        id='user_profile.send.dm'
+                                        defaultMessage='Message'
+                                    />
+                                </Button>
+                            ) : (
+                                <Button
+                                    type='button'
+                                    emphasis='primary'
+                                    size='sm'
+                                    className='disabled'
+                                    disabled={true}
+                                    title={intl.formatMessage({
+                                        id: 'user_profile.send.dm.no_connection',
+                                        defaultMessage: 'Cannot message users from indirectly connected servers',
+                                    })}
+                                    aria-label={intl.formatMessage({
+                                        id: 'user_profile.send.dm.no_connection.aria_label',
+                                        defaultMessage: 'Cannot message {user}. Their server is not directly connected.',
+                                    }, {user: user.username})}
+                                >
+                                    <i
+                                        className='icon icon-send'
+                                        aria-hidden='true'
+                                    />
+                                    <FormattedMessage
+                                        id='user_profile.send.dm'
+                                        defaultMessage='Message'
+                                    />
+                                </Button>
+                            )}
+                        </>
+                    )}
+                </>
+            )}
+            <div className='user-popover__bottom-row-end'>
+                <ProfilePopoverAddToChannel
+                    handleCloseModals={handleCloseModals}
+                    returnFocus={returnFocus}
+                    user={user}
+                    hide={hide}
+                />
+            </div>
+            {canBlock && (
+                <CompassButton
+                    size='small'
+                    emphasis='secondary'
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        hide?.();
+                        handleCloseModals();
+                        dispatch(openModal({
+                            modalId: BLOCK_USER_MODAL_ID,
+                            dialogType: BlockUserModal,
+                            dialogProps: {userId: user.id, onExited: returnFocus},
+                        }));
+                    }}
+                >
+                    {intl.formatMessage(blockLabel)}
+                </CompassButton>
+            )}
+        </div>
+    );
+};
+
+export default ProfilePopoverOtherUserRow;

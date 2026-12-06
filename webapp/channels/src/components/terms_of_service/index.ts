@@ -1,0 +1,37 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getTermsOfService, updateMyTermsOfServiceStatus} from '@orlu/redux/actions/users';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {getIsOnboardingFlowEnabled} from '@orlu/redux/selectors/entities/preferences';
+
+import {getEmojiMap} from 'selectors/emojis';
+
+import TermsOfService from './terms_of_service';
+
+function mapStateToProps(state: GlobalState) {
+    const config = getConfig(state);
+    const onboardingFlowEnabled = getIsOnboardingFlowEnabled(state);
+    return {
+        onboardingFlowEnabled,
+        termsEnabled: config.EnableCustomTermsOfService === 'true',
+        emojiMap: getEmojiMap(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getTermsOfService,
+            updateMyTermsOfServiceStatus,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(TermsOfService);

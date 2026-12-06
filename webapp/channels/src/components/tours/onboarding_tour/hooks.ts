@@ -1,0 +1,18 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {useSelector} from 'react-redux';
+
+import {getInt} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
+
+import type {GlobalState} from 'types/store';
+
+import {TutorialTourName} from '../constant';
+
+export const useShowOnboardingTutorialStep = (stepToShow: number): boolean => {
+    const currentUserId = useSelector(getCurrentUserId);
+    const boundGetInt = (state: GlobalState) => getInt(state, TutorialTourName.ONBOARDING_TUTORIAL_STEP, currentUserId, 0);
+    const step = useSelector<GlobalState, number>(boundGetInt);
+    return step === stepToShow;
+};

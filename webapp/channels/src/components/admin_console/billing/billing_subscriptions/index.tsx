@@ -1,0 +1,99 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {useEffect} from 'react';
+import {FormattedMessage, defineMessages} from 'react-intl';
+import {useDispatch, useSelector} from 'react-redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {getCloudSubscription, getCloudProducts, getCloudCustomer} from '@orlu/redux/actions/cloud';
+import {
+    getSubscriptionProduct,
+    getCloudSubscription as selectCloudSubscription,
+    getCloudErrors,
+} from '@orlu/redux/selectors/entities/cloud';
+
+import CloudTrialBanner from 'components/admin_console/billing/billing_subscriptions/cloud_trial_banner';
+import CloudFetchError from 'components/cloud_fetch_error';
+import AdminHeader from 'components/widgets/admin_console/admin_header';
+
+import {
+    TrialPeriodDays,
+} from 'utils/constants';
+import {getRemainingDaysFromFutureTimestamp} from 'utils/utils';
+
+import BillingSummary from '../billing_summary';
+import PlanDetails from '../plan_details';
+
+import './billing_subscriptions.scss';
+
+const messages = defineMessages({
+    title: {id: 'admin.billing.subscription.title', defaultMessage: 'Subscription'},
+});
+
+export const searchableStrings = [
+    messages.title,
+];
+
+const BillingSubscriptions = () => {
+    const dispatch = useDispatch();
+    const subscription = useSelector(selectCloudSubscription);
+    const errorLoadingData = useSelector((state: GlobalState) => {
+        const errors = getCloudErrors(state);
+        return Boolean(errors.limits || errors.subscription || errors.customer || errors.products);
+    });
+    const trialEndDate = subscription?.trial_end_at || 0;
+
+    const product = useSelector(getSubscriptionProduct);
+
+    let isFreeTrial = false;
+    let daysLeftOnTrial = 0;
+    if (subscription?.is_free_trial === 'true') {
+        isFreeTrial = true;
+        daysLeftOnTrial = Math.min(
+            getRemainingDaysFromFutureTimestamp(subscription.trial_end_at),
+            TrialPeriodDays.TRIAL_30_DAYS,
+        );
+    }
+
+    useEffect(() => {
+        dispatch(getCloudSubscription());
+        const includeLegacyProducts = true;
+        dispatch(getCloudProducts(includeLegacyProducts));
+        dispatch(getCloudCustomer());
+    }, []);
+
+    // handle not loaded yet here, failed to load handled below
+    if ((!subscription || !product) && !errorLoadingData) {
+        return null;
+    }
+
+    return (
+        <div className='wrapper--fixed BillingSubscriptions'>
+            <AdminHeader>
+                <FormattedMessage {...messages.title}/>
+            </AdminHeader>
+            <div className='admin-console__wrapper'>
+                <div className='admin-console__content'>
+                    {errorLoadingData && <CloudFetchError/>}
+                    {!errorLoadingData && <>
+                        {isFreeTrial && <CloudTrialBanner trialEndDate={trialEndDate}/>}
+                        <div className='BillingSubscriptions__topWrapper'>
+                            <PlanDetails
+                                isFreeTrial={isFreeTrial}
+                                subscriptionPlan={product?.sku}
+                            />
+                            <BillingSummary
+                                isFreeTrial={isFreeTrial}
+                                daysLeftOnTrial={daysLeftOnTrial}
+                            />
+                        </div>
+                    </>}
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default BillingSubscriptions;

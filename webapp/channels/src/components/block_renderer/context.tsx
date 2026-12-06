@@ -1,0 +1,23 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {createContext} from 'react';
+
+import type {PostActionIntegrationFormat} from '@orlu/types/integration_actions';
+import type {PostImage} from '@orlu/types/posts';
+
+/** Post-level cookie and format for orluaction:// links inside MM blocks text blocks. */
+export type MmBlocksInlineMarkdownActions = {
+    mmBlocksActionCookie?: string;
+    integrationFormat?: PostActionIntegrationFormat;
+};
+
+export const MmBlocksInlineMarkdownActionsContext = createContext<MmBlocksInlineMarkdownActions>({});
+
+/** When true, buttons/selects and orluaction:// links render but do not dispatch actions. */
+export const MmBlocksInteractionsDisabledContext = createContext(false);
+
+export const MmBlocksImagesMetadataContext = createContext<Record<string, PostImage> | undefined>(undefined);
+
+/** How the *immediate* orlu_blocks parent lays out direct children (`column` = vertical stack, `row` = horizontal flow). */
+export const MmBlocksChildLayoutContext = createContext<'column' | 'row'>('column');

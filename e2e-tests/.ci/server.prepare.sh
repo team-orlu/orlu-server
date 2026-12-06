@@ -1,0 +1,56 @@
+#!/bin/bash
+set -e -u -o pipefail
+cd "$(dirname "$0")"
+. .e2erc
+
+mme2e_log "Configuring starting server parameters that may be changed at runtime"
+for SETTING in \
+  TeamSettings.EnableOpenServer=true \
+  PluginSettings.Enable=true \
+  PluginSettings.EnableUploads=true \
+  PluginSettings.AutomaticPrepackagedPlugins=true; do
+  mme2e_log "Configuring parameter: $SETTING"
+  # shellcheck disable=SC2046
+  ${MME2E_DC_SERVER} exec -T -- server orluctl --local config set $(tr '=' ' ' <<<$SETTING)
+done
+if [ -n "${ORLU_LICENSE:-}" ]; then
+  # We prefer uploading the license here, instead of setting the env var for the server
+  # This is to retain the flexibility of being able to remove it programmatically, if the tests require it
+  mme2e_log "Uploading license to server"
+  ${MME2E_DC_SERVER} exec -T -- server orluctl --local license upload-string "$ORLU_LICENSE"
+fi
+
+# if [ "$TEST" = "cypress" ]; then
+#   mme2e_log "Prepare Cypress: install dependencies"
+#   # Create user in Cypress container and work around the node image's assumption that the app files are owned by user 1000
+#   mme2e_log "Creating user for Cypress container"
+#   ${MME2E_DC_SERVER} exec -T -u 0 -- cypress bash -c "id $MME2E_UID || useradd -u $MME2E_UID -m nodeci"
+#   ${MME2E_DC_SERVER} exec -T -u "$MME2E_UID" -- cypress npm i
+#   ${MME2E_DC_SERVER} exec -T -u "$MME2E_UID" -- cypress cypress install
+#   mme2e_log "Prepare Cypress: populating fixtures"
+#   ${MME2E_DC_SERVER} exec -T -u "$MME2E_UID" -- cypress tee tests/fixtures/keycloak.crt >/dev/null <../../server/build/docker/keycloak/keycloak.crt
+# fi
+
+# Run service-specific initialization steps
+for SERVICE in $ENABLED_DOCKER_SERVICES; do
+  case "$SERVICE" in
+  openldap)
+    LDIF_FILE=../../server/tests/test-data.ldif
+    LDIF_CANARY=$(sed -n -E 's/^dn:[[:space:]]*(.*)$/\1/p' ${LDIF_FILE} | tail -n1)
+    if ${MME2E_DC_SERVER} exec -T -- openldap bash -c "ldapsearch -x -D \"cn=admin,dc=mm,dc=test,dc=com\" -w mostest_password -b \"$LDIF_CANARY\" >/dev/null"; then
+      mme2e_log "Skipping configuration for the $SERVICE container: already initialized"
+      continue
+    fi
+    mme2e_log "Configuring the $SERVICE container"
+    ${MME2E_DC_SERVER} exec -T openldap bash -c 'ldapadd -Y EXTERNAL -H ldapi:/// -w mostest_password || true' <../../server/tests/custom-schema-objectID.ldif
+    ${MME2E_DC_SERVER} exec -T -- openldap bash -c 'ldapadd -Y EXTERNAL -H ldapi:/// -w mostest_password || true' <../../server/tests/custom-schema-cpa.ldif
+    ${MME2E_DC_SERVER} exec -T -- openldap bash -c 'ldapadd -x -D "cn=admin,dc=mm,dc=test,dc=com" -w mostest_password' <../../server/tests/test-data.ldif
+    ;;
+  minio)
+    mme2e_log "Configuring the $SERVICE container"
+    ${MME2E_DC_SERVER} exec -T -- minio sh -c 'mkdir -p /data/orlu-test'
+    ;;
+  esac
+done
+
+mme2e_log "orlu is running and ready for E2E testing"

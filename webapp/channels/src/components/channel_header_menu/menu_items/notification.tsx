@@ -1,0 +1,54 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React, {type JSX} from 'react';
+import {FormattedMessage} from 'react-intl';
+import {useDispatch} from 'react-redux';
+
+import {BellOutlineIcon} from '@orlu/compass-icons/components';
+import type {Channel} from '@orlu/types/channels';
+import type {UserProfile} from '@orlu/types/users';
+
+import {openModal} from 'actions/views/modals';
+
+import ChannelNotificationsModal from 'components/channel_notifications_modal';
+import * as Menu from 'components/menu';
+
+import {ModalIdentifiers} from 'utils/constants';
+
+interface Props extends Menu.FirstMenuItemProps {
+    channel: Channel;
+    user: UserProfile;
+}
+
+const Notification = ({channel, user, ...rest}: Props): JSX.Element => {
+    const dispatch = useDispatch();
+
+    const handleNotificationPreferences = () => {
+        dispatch(openModal({
+            modalId: ModalIdentifiers.CHANNEL_NOTIFICATIONS,
+            dialogType: ChannelNotificationsModal,
+            dialogProps: {
+                channel,
+                currentUser: user,
+            },
+        }));
+    };
+
+    return (
+        <Menu.Item
+            leadingElement={<BellOutlineIcon size='18px'/>}
+            id='channelNotificationPreferences'
+            onClick={handleNotificationPreferences}
+            labels={
+                <FormattedMessage
+                    id='navbar.preferences'
+                    defaultMessage='Notification Preferences'
+                />
+            }
+            {...rest}
+        />
+    );
+};
+
+export default React.memo(Notification);

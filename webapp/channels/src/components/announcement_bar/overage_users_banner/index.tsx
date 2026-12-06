@@ -1,0 +1,96 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {FormattedMessage} from 'react-intl';
+import {useDispatch, useSelector} from 'react-redux';
+
+import type {PreferenceType} from '@orlu/types/preferences';
+
+import {savePreferences} from '@orlu/redux/actions/preferences';
+import {isCurrentLicenseCloud} from '@orlu/redux/selectors/entities/cloud';
+import {getLicense} from '@orlu/redux/selectors/entities/general';
+import {getServerLimits} from '@orlu/redux/selectors/entities/limits';
+import {getOverageBannerPreferences} from '@orlu/redux/selectors/entities/preferences';
+import {getCurrentUser, isCurrentUserSystemAdmin} from '@orlu/redux/selectors/entities/users';
+
+import AnnouncementBar from 'components/announcement_bar/default_announcement_bar';
+
+import {StatTypes, Preferences, AnnouncementBarTypes} from 'utils/constants';
+import {calculateOverageUserActivated} from 'utils/overage_team';
+
+import type {GlobalState} from 'types/store';
+
+import './overage_users_banner.scss';
+
+type AdminHasDismissedItArgs = {
+    preferenceName: string;
+    overagePreferences: PreferenceType[];
+};
+
+const adminHasDismissed = ({preferenceName, overagePreferences}: AdminHasDismissedItArgs): boolean => {
+    return overagePreferences.find((value) => value.name === preferenceName) !== undefined;
+};
+
+const OverageUsersBanner = () => {
+    const dispatch = useDispatch();
+    const stats = useSelector((state: GlobalState) => state.entities.admin.analytics) || {};
+    const isAdmin = useSelector(isCurrentUserSystemAdmin);
+    const license = useSelector(getLicense);
+    const seatsPurchased = parseInt(license.Users, 10);
+    const isCloud = useSelector(isCurrentLicenseCloud);
+    const currentUser = useSelector((state: GlobalState) => getCurrentUser(state));
+    const overagePreferences = useSelector(getOverageBannerPreferences);
+    const serverLimits = useSelector(getServerLimits);
+    const statsTotalUsers = ((stats ?? {})[StatTypes.TOTAL_USERS]) as number | undefined;
+    const activeUsers = serverLimits?.activeUserCount ?? statsTotalUsers ?? 0;
+    const {
+        isBetween5PercerntAnd10PercentPurchasedSeats,
+        isOver10PercerntPurchasedSeats,
+    } = calculateOverageUserActivated({
+        activeUsers,
+        seatsPurchased,
+    });
+    const prefixPreferences = isOver10PercerntPurchasedSeats ? 'error' : 'warn';
+    const prefixLicenseId = (license.Id || '').substring(0, 8);
+    const preferenceName = `${prefixPreferences}_overage_seats_${prefixLicenseId}`;
+
+    const overageByUsers = activeUsers - seatsPurchased;
+
+    const isOverageState = overageByUsers > 0 && (isBetween5PercerntAnd10PercentPurchasedSeats || isOver10PercerntPurchasedSeats);
+    const hasPermission = isAdmin && isOverageState && !isCloud;
+    const handleClose = () => {
+        dispatch(savePreferences(currentUser.id, [{
+            category: Preferences.OVERAGE_USERS_BANNER,
+            name: preferenceName,
+            user_id: currentUser.id,
+            value: 'Overage users banner watched',
+        }]));
+    };
+
+    if (!hasPermission || adminHasDismissed({overagePreferences, preferenceName})) {
+        return null;
+    }
+
+    const message = (
+        <FormattedMessage
+            id='licensingPage.overageUsersBanner.text'
+            defaultMessage='(Only visible to admins) The user count exceeds the number of licensed seats by {seats, number} {seats, plural, one {seat} other {seats}}. Purchase more seats to stay compliant.'
+            values={{
+                seats: overageByUsers,
+            }}
+        />);
+
+    return (
+        <AnnouncementBar
+            type={isBetween5PercerntAnd10PercentPurchasedSeats ? AnnouncementBarTypes.ADVISOR : AnnouncementBarTypes.CRITICAL}
+            showCloseButton={true}
+            message={message}
+            isTallBanner={true}
+            icon={<i className='icon icon-alert-outline'/>}
+            handleClose={handleClose}
+        />
+    );
+};
+
+export default OverageUsersBanner;

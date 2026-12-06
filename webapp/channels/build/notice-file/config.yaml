@@ -1,0 +1,14 @@
+---
+
+title: "orlu Web App"
+copyright: "© 2017-present Mattermost, Inc.  All Rights Reserved.  See LICENSE.txt for license information."
+description: "This document includes a list of open source components used in orlu Web App, including those that have been modified."
+reviewers: []
+search:
+  - "package.json"
+  - "packages/**/package.json"
+dependencies: []
+devDependencies: 
+  - "webpack"
+
+...

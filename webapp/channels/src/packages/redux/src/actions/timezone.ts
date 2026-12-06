@@ -1,0 +1,33 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {getCurrentTimezoneFull} from '@orlu/redux/selectors/entities/timezone';
+import {getCurrentUser} from '@orlu/redux/selectors/entities/users';
+import type {ActionFuncAsync} from '@orlu/redux/types/actions';
+
+import {updateMe} from './users';
+
+export function autoUpdateTimezone(deviceTimezone: string): ActionFuncAsync {
+    return async (dispatch, getState) => {
+        const currentUser = getCurrentUser(getState());
+        const currentTimezone = getCurrentTimezoneFull(getState());
+        const newTimezoneExists = currentTimezone.automaticTimezone !== deviceTimezone;
+
+        if (currentTimezone.useAutomaticTimezone && newTimezoneExists) {
+            const timezone = {
+                useAutomaticTimezone: 'true',
+                automaticTimezone: deviceTimezone,
+                manualTimezone: currentTimezone.manualTimezone,
+            };
+
+            const updatedUser = {
+                ...currentUser,
+                timezone,
+            };
+
+            dispatch(updateMe(updatedUser));
+        }
+
+        return {data: true};
+    };
+}

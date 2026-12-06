@@ -1,0 +1,13 @@
+{
+  "name": "@orlu/compass-icons",
+  "version": "0.1.63",
+  "private": true,
+  "description": "",
+  "keywords": [
+    "compass",
+    "icons"
+  ],
+  "author": "BeginBuddy",
+  "license": "MIT",
+  "main": "css/compass-icons.css"
+}

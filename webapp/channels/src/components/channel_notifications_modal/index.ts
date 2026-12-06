@@ -1,0 +1,36 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import type {ConnectedProps} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {updateChannelNotifyProps} from '@orlu/redux/actions/channels';
+import {getMyCurrentChannelMembership} from '@orlu/redux/selectors/entities/channels';
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {
+    isCollapsedThreadsEnabled,
+} from '@orlu/redux/selectors/entities/preferences';
+
+import type {GlobalState} from 'types/store/index';
+
+import ChannelNotificationsModal from './channel_notifications_modal';
+
+const mapStateToProps = (state: GlobalState) => ({
+    collapsedReplyThreads: isCollapsedThreadsEnabled(state),
+    channelMember: getMyCurrentChannelMembership(state),
+    sendPushNotifications: getConfig(state).SendPushNotifications === 'true',
+});
+
+const mapDispatchToProps = (dispatch: Dispatch) => ({
+    actions: bindActionCreators({
+        updateChannelNotifyProps,
+    }, dispatch),
+});
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(ChannelNotificationsModal);

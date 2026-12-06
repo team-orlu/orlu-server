@@ -1,0 +1,16 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {getChannelMember} from '@orlu/redux/actions/channels';
+import {getTeamMember} from '@orlu/redux/actions/teams';
+
+import type {ThunkActionFunc} from 'types/store';
+
+export function getMembershipForEntities(teamId: string, userId: string, channelId?: string): ThunkActionFunc<unknown> {
+    return (dispatch) => {
+        return Promise.all([
+            dispatch(getTeamMember(teamId, userId)),
+            channelId && dispatch(getChannelMember(channelId, userId)),
+        ]);
+    };
+}

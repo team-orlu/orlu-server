@@ -1,0 +1,36 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {getFeatureFlagValue} from '@orlu/redux/selectors/entities/general';
+
+import {toggleEmbedVisibility} from 'actions/post_actions';
+import {isEmbedVisible} from 'selectors/posts';
+
+import type {GlobalState} from 'types/store';
+
+import PostBodyAdditionalContent from './post_body_additional_content';
+import type {
+    Props,
+} from './post_body_additional_content';
+
+function mapStateToProps(state: GlobalState, ownProps: Omit<Props, 'mmBlocksEnabled' | 'actions'>) {
+    return {
+        isEmbedVisible: isEmbedVisible(state, ownProps.post.id),
+        mmBlocksEnabled: getFeatureFlagValue(state, 'MmBlocksEnabled') === 'true',
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({toggleEmbedVisibility}, dispatch),
+    };
+}
+
+export default connect(
+    mapStateToProps,
+    mapDispatchToProps,
+)(PostBodyAdditionalContent);

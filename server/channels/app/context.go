@@ -1,0 +1,38 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package app
+
+import (
+	"github.com/team-orlu/orlu-server/server/channels/store/sqlstore"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/request"
+)
+
+// RequestContextWithMaster adds the context value that master DB should be selected for this request.
+func RequestContextWithMaster(rctx request.CTX) request.CTX {
+	return sqlstore.RequestContextWithMaster(rctx)
+}
+
+// RequestContextWithCallerID adds the caller ID to a request.CTX for access control purposes.
+func RequestContextWithCallerID(rctx request.CTX, callerID string) request.CTX {
+	ctx := model.WithCallerID(rctx.Context(), callerID)
+	return rctx.WithContext(ctx)
+}
+
+// CallerIDFromRequestContext extracts the caller ID from a request.CTX.
+// Returns the caller ID and true if found, or empty string and false if not.
+func CallerIDFromRequestContext(rctx request.CTX) (string, bool) {
+	if rctx == nil {
+		return "", false
+	}
+	return model.CallerIDFromContext(rctx.Context())
+}
+
+// requestContextWithCallerIDAndOptions adds the caller ID and the caller's
+// per-call property request options to a request.CTX.
+func requestContextWithCallerIDAndOptions(rctx request.CTX, callerID string, options model.PropertyRequestOptions) request.CTX {
+	ctx := model.WithCallerID(rctx.Context(), callerID)
+	ctx = model.WithPropertyRequestOptions(ctx, options)
+	return rctx.WithContext(ctx)
+}

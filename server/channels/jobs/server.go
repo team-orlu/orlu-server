@@ -1,0 +1,150 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package jobs
+
+import (
+	"sync"
+	"time"
+
+	"github.com/team-orlu/orlu-server/server/channels/store"
+	"github.com/team-orlu/orlu-server/server/einterfaces"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/configservice"
+	"github.com/team-orlu/orlu-server/server/public/shared/mlog"
+)
+
+type JobServer struct {
+	ConfigService configservice.ConfigService
+	Store         store.Store
+	metrics       einterfaces.MetricsInterface
+	logger        mlog.LoggerIFace
+	publish       func(*model.WebSocketEvent)
+
+	// mut is used to protect the following fields from concurrent access.
+	mut                                     sync.Mutex
+	workers                                 *Workers
+	schedulers                              *Schedulers
+	startDeletionWorker, stopDeletionWorker func()
+}
+
+func NewJobServer(configService configservice.ConfigService, store store.Store, metrics einterfaces.MetricsInterface, logger mlog.LoggerIFace, publish func(*model.WebSocketEvent)) *JobServer {
+	srv := &JobServer{
+		ConfigService: configService,
+		Store:         store,
+		metrics:       metrics,
+		logger:        logger,
+		publish:       publish,
+	}
+	srv.initWorkers()
+	srv.initSchedulers()
+	return srv
+}
+
+func (srv *JobServer) initWorkers() {
+	workers := NewWorkers(srv.ConfigService)
+	workers.Watcher = srv.MakeWatcher(workers, DefaultWatcherPollingInterval)
+	srv.workers = workers
+}
+
+func (srv *JobServer) initSchedulers() {
+	schedulers := &Schedulers{
+		configChanged:        make(chan *model.Config),
+		clusterLeaderChanged: make(chan bool, 1),
+		jobs:                 srv,
+		isLeader:             true,
+		schedulers:           make(map[string]Scheduler),
+		nextRunTimes:         make(map[string]*time.Time),
+	}
+
+	srv.schedulers = schedulers
+}
+
+func (srv *JobServer) Config() *model.Config {
+	return srv.ConfigService.Config()
+}
+
+func (srv *JobServer) Logger() mlog.LoggerIFace {
+	return srv.logger
+}
+
+func (srv *JobServer) RegisterJobType(name string, worker model.Worker, scheduler Scheduler) {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if worker != nil {
+		srv.workers.AddWorker(name, worker)
+	}
+	if scheduler != nil {
+		srv.schedulers.AddScheduler(name, scheduler)
+	}
+}
+
+// RegisterAccountDeletionWorker binds the private poller to the existing worker lifecycle.
+// Its jobs are never dispatched through the generic watcher or worker channels.
+func (srv *JobServer) RegisterAccountDeletionWorker(start, stop func()) {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	srv.startDeletionWorker, srv.stopDeletionWorker = start, stop
+}
+
+func (srv *JobServer) StartWorkers() error {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if srv.workers == nil {
+		return ErrWorkersUninitialized
+	} else if srv.workers.running {
+		return ErrWorkersRunning
+	}
+	srv.workers.Start()
+	if srv.startDeletionWorker != nil {
+		srv.startDeletionWorker()
+	}
+	return nil
+}
+
+func (srv *JobServer) StartSchedulers() error {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if srv.schedulers == nil {
+		return ErrSchedulersUninitialized
+	} else if srv.schedulers.running {
+		return ErrSchedulersRunning
+	}
+	srv.schedulers.Start()
+	return nil
+}
+
+func (srv *JobServer) StopWorkers() error {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if srv.workers == nil {
+		return ErrWorkersUninitialized
+	} else if !srv.workers.running {
+		return ErrWorkersNotRunning
+	}
+	if srv.stopDeletionWorker != nil {
+		srv.stopDeletionWorker()
+	}
+	srv.workers.Stop()
+	return nil
+}
+
+func (srv *JobServer) StopSchedulers() error {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if srv.schedulers == nil {
+		return ErrSchedulersUninitialized
+	} else if !srv.schedulers.running {
+		return ErrSchedulersNotRunning
+	}
+	srv.schedulers.Stop()
+	return nil
+}
+
+func (srv *JobServer) HandleClusterLeaderChange(isLeader bool) {
+	srv.mut.Lock()
+	defer srv.mut.Unlock()
+	if srv.schedulers != nil {
+		srv.schedulers.handleClusterLeaderChange(isLeader)
+	}
+}

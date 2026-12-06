@@ -1,0 +1,163 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package sqlstore
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"github.com/jmoiron/sqlx"
+
+	sq "github.com/team-orlu/orlu-server/server/third_party/squirrel"
+
+	"github.com/pkg/errors"
+	"github.com/team-orlu/orlu-server/server/channels/store"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/request"
+)
+
+type SqlOutgoingOAuthConnectionStore struct {
+	*SqlStore
+
+	tableSelectQuery sq.SelectBuilder
+}
+
+func newSqlOutgoingOAuthConnectionStore(sqlStore *SqlStore) store.OutgoingOAuthConnectionStore {
+	s := SqlOutgoingOAuthConnectionStore{
+		SqlStore: sqlStore,
+	}
+
+	s.tableSelectQuery = s.getQueryBuilder().
+		Select("Id", "CreatorId", "CreateAt", "UpdateAt", "Name", "ClientId", "ClientSecret", "CredentialsUsername", "CredentialsPassword", "OAuthTokenURL", "GrantType", "Audiences").
+		From("OutgoingOAuthConnections")
+
+	return &s
+}
+
+func (s *SqlOutgoingOAuthConnectionStore) SaveConnection(rctx request.CTX, conn *model.OutgoingOAuthConnection) (*model.OutgoingOAuthConnection, error) {
+	if conn.Id != "" {
+		return nil, store.NewErrInvalidInput("OutgoingOAuthConnection", "Id", conn.Id)
+	}
+
+	conn.PreSave()
+	if err := conn.IsValid(); err != nil {
+		return nil, err
+	}
+
+	if _, err := s.execNamedOwnerWrite(conn.CreatorId, `INSERT INTO OutgoingOAuthConnections
+	(Id, Name, ClientId, ClientSecret, CreateAt, UpdateAt, CreatorId, OAuthTokenURL, GrantType, Audiences)
+	VALUES
+	(:Id, :Name, :ClientId, :ClientSecret, :CreateAt, :UpdateAt, :CreatorId, :OAuthTokenURL, :GrantType, :Audiences)`, conn); err != nil {
+		return nil, errors.Wrap(err, "failed to save OutgoingOAuthConnection")
+	}
+	return conn, nil
+}
+
+func (s *SqlOutgoingOAuthConnectionStore) UpdateConnection(rctx request.CTX, conn *model.OutgoingOAuthConnection) (*model.OutgoingOAuthConnection, error) {
+	if conn.Id == "" {
+		return nil, store.NewErrInvalidInput("OutgoingOAuthConnection", "Id", conn.Id)
+	}
+
+	conn.PreUpdate()
+	if err := conn.IsValid(); err != nil {
+		return nil, err
+	}
+
+	query := s.getQueryBuilder().Update("OutgoingOAuthConnections").Where(sq.Eq{"Id": conn.Id}).Set("UpdateAt", conn.UpdateAt)
+	if conn.Name != "" {
+		query = query.Set("Name", conn.Name)
+	}
+	if conn.ClientId != "" {
+		query = query.Set("ClientId", conn.ClientId)
+	}
+	if conn.ClientSecret != "" {
+		query = query.Set("ClientSecret", conn.ClientSecret)
+	}
+	if conn.OAuthTokenURL != "" {
+		query = query.Set("OAuthTokenURL", conn.OAuthTokenURL)
+	}
+	if conn.GrantType != "" {
+		query = query.Set("GrantType", conn.GrantType)
+	}
+	if len(conn.Audiences) > 0 {
+		query = query.Set("Audiences", conn.Audiences)
+	}
+	if conn.CredentialsUsername != nil {
+		query = query.Set("CredentialsUsername", conn.CredentialsUsername)
+	}
+	if conn.CredentialsPassword != nil {
+		query = query.Set("CredentialsPassword", conn.CredentialsPassword)
+	}
+
+	err := s.withWriteOwners(rctx, nil, func(ctx context.Context, tx *sqlx.Tx) error {
+		var owner string
+		if err := tx.GetContext(ctx, &owner, "SELECT creatorid FROM outgoingoauthconnections WHERE id=$1", conn.Id); err != nil {
+			return err
+		}
+		if err := lockWriteOwners(ctx, tx, []string{owner}); err != nil {
+			return err
+		}
+		sql, args, err := query.Where(sq.Eq{"creatorid": owner}).ToSql()
+		if err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, sql, args...)
+		if err != nil {
+			return err
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if n != 1 {
+			return store.NewErrConflict("OutgoingOAuthConnection", nil, "creator changed")
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to update OutgoingOAuthConnection")
+	}
+	return conn, nil
+}
+
+func (s *SqlOutgoingOAuthConnectionStore) GetConnection(rctx request.CTX, id string) (*model.OutgoingOAuthConnection, error) {
+	conn := &model.OutgoingOAuthConnection{}
+	query := s.tableSelectQuery.Where(sq.Eq{"Id": id})
+
+	if err := s.GetReplica().GetBuilder(conn, query); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, store.NewErrNotFound("OutgoingOAuthConnection", id)
+		}
+		return nil, errors.Wrap(err, "failed to get OutgoingOAuthConnection")
+	}
+	return conn, nil
+}
+
+func (s *SqlOutgoingOAuthConnectionStore) GetConnections(rctx request.CTX, filters model.OutgoingOAuthConnectionGetConnectionsFilter) ([]*model.OutgoingOAuthConnection, error) {
+	filters.SetDefaults()
+
+	conns := []*model.OutgoingOAuthConnection{}
+	query := s.tableSelectQuery.OrderBy("Id").Limit(uint64(filters.Limit))
+
+	if filters.OffsetId != "" {
+		query = query.Where("Id > ?", filters.OffsetId)
+	}
+
+	if filters.Audience != "" {
+		query = query.Where(sq.Like{"Audiences": fmt.Sprint("%", filters.Audience, "%")})
+	}
+
+	if err := s.GetReplica().SelectBuilderCtx(rctx.Context(), &conns, query); err != nil {
+		return nil, errors.Wrap(err, "failed to get OutgoingOAuthConnections")
+	}
+
+	return conns, nil
+}
+
+func (s *SqlOutgoingOAuthConnectionStore) DeleteConnection(rctx request.CTX, id string) error {
+	if _, err := s.GetMaster().Exec(`DELETE FROM OutgoingOAuthConnections WHERE Id=?`, id); err != nil {
+		return errors.Wrap(err, "failed to delete OutgoingOAuthConnection")
+	}
+	return nil
+}

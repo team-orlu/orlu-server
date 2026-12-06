@@ -1,0 +1,21 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import type {ChannelBookmarksState} from '@orlu/types/channel_bookmarks';
+import type {GlobalState} from '@orlu/types/store';
+
+const EMPTY_BOOKMARKS = {};
+
+export const getChannelBookmarks = (state: GlobalState, channelId: string): ChannelBookmarksState['byChannelId'][string] => {
+    const bookmarks = state.entities.channelBookmarks.byChannelId[channelId];
+
+    if (!bookmarks) {
+        return EMPTY_BOOKMARKS;
+    }
+
+    return bookmarks;
+};
+
+export const getChannelBookmark = (state: GlobalState, channelId: string, bookmarkId: string) => {
+    return getChannelBookmarks(state, channelId)[bookmarkId];
+};

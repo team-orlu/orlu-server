@@ -1,0 +1,62 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+/** @type {import('jest').Config} */
+
+const config = {
+    testPathIgnorePatterns: ['/node_modules/'],
+    clearMocks: true,
+    collectCoverageFrom: [
+        'src/**/*.{js,jsx,ts,tsx}',
+    ],
+    coveragePathIgnorePatterns: [
+        '/node_modules/',
+        'packages/redux/src/selectors/create_selector',
+    ],
+    coverageReporters: ['json', 'lcov', 'text-summary'],
+    fakeTimers: {
+        doNotFake: ['performance'],
+    },
+    moduleNameMapper: {
+        '^@orlu/(components)$': '<rootDir>/../platform/$1/src',
+        '^@orlu/(client)$': '<rootDir>/../platform/$1/src',
+        '^@orlu/(types)/(.*)$': '<rootDir>/../platform/$1/src/$2',
+        '^@orlu/shared/(.*)$': '<rootDir>/../platform/shared/src/$1',
+        '^@orlu/redux/test/(.*)$':
+            '<rootDir>/src/packages/redux/test/$1',
+        '^@orlu/redux/(.*)$': '<rootDir>/src/packages/redux/src/$1',
+        '^pdfjs-dist/.*': '<rootDir>/src/tests/pdfjs_mock.ts',
+        '^.+\\.(jpg|jpeg|png|apng|gif|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga)$':
+            '<rootDir>/src/tests/image_url_mock.json',
+        '^.+\\.(css|less|scss)$': 'identity-obj-proxy',
+        '^.*i18n.*\\.(json)$': '<rootDir>/src/tests/i18n_mock.json',
+    },
+    moduleDirectories: ['src', 'node_modules'],
+    moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
+    transformIgnorePatterns: [
+        'node_modules/(?!react-native|react-router|pdfjs-dist|p-queue|p-timeout|@orlu/compass-icons|cidr-regex|ip-regex|serialize-error|@tiptap|marked|lowlight|devlop|fault|hast-util-to-text|@types/hast|unist-util-find-after)',
+
+        // 저장소에 복사해 둔 react-bootstrap은 이미 빌드돼 있어 node_modules로 설치되던 때처럼 변환하지 않는다.
+        '/vendor/react-bootstrap/',
+    ],
+    transform: {
+        '^.+\\.(js|jsx|ts|tsx|mjs)$': 'babel-jest',
+    },
+    setupFiles: ['jest-canvas-mock'],
+    setupFilesAfterEnv: ['<rootDir>/src/tests/setup_jest.ts'],
+    testEnvironment: 'jsdom',
+    testTimeout: 60000,
+    testEnvironmentOptions: {
+        url: 'http://localhost:8065',
+    },
+    watchPlugins: [
+        'jest-watch-typeahead/filename',
+        'jest-watch-typeahead/testname',
+    ],
+    snapshotFormat: {
+        escapeString: true,
+        printBasicPrototype: true,
+    },
+};
+
+module.exports = config;

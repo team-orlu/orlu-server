@@ -1,0 +1,42 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import type {ConnectedProps} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import {getConfig} from '@orlu/redux/selectors/entities/general';
+import {getReportAProblemLink} from '@orlu/redux/selectors/entities/report_a_problem';
+import {isFirstAdmin} from '@orlu/redux/selectors/entities/users';
+
+import {openModal} from 'actions/views/modals';
+
+import type {GlobalState} from 'types/store';
+
+import UserGuideDropdown from './user_guide_dropdown';
+
+function mapStateToProps(state: GlobalState) {
+    const {HelpLink} = getConfig(state);
+
+    const reportAProblemLink = getReportAProblemLink(state);
+    return {
+        helpLink: HelpLink || '',
+        reportAProblemLink,
+        isFirstAdmin: isFirstAdmin(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            openModal,
+        }, dispatch),
+    };
+}
+
+const connector = connect(mapStateToProps, mapDispatchToProps);
+
+export type PropsFromRedux = ConnectedProps<typeof connector>;
+
+export default connector(UserGuideDropdown);

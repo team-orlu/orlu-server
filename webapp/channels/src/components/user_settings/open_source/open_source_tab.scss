@@ -1,0 +1,42 @@
+// Copyright (c) 2026-present BeginBuddy, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+.openSourceTab {
+    .openSourceNotice {
+        margin-bottom: 8px;
+    }
+
+    .openSourceSection {
+        margin-top: 24px;
+    }
+
+    .openSourceItem {
+        padding: 6px 0;
+    }
+
+    .openSourceToggle {
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        text-align: left;
+        font-weight: 600;
+
+        &:hover {
+            text-decoration: underline;
+        }
+    }
+
+    .openSourceHomepage {
+        margin-left: 8px;
+    }
+
+    .openSourceText {
+        max-height: 320px;
+        margin: 8px 0 0;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 12px;
+    }
+}

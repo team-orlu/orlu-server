@@ -1,0 +1,30 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package app
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	mm_model "github.com/team-orlu/orlu-server/server/public/model"
+)
+
+func TestOnboardingSavesOrganizationName(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := Setup(t)
+
+	appErr := th.App.CompleteOnboarding(th.Context, &mm_model.CompleteOnboardingRequest{
+		Organization: "orlu In Tests",
+	})
+	require.Nil(t, appErr)
+	defer func() {
+		_, err := th.App.Srv().Store().System().PermanentDeleteByName(mm_model.SystemOrganizationName)
+		require.NoError(t, err)
+	}()
+
+	sys, storeErr := th.App.Srv().Store().System().GetByName(mm_model.SystemOrganizationName)
+	require.NoError(t, storeErr)
+	require.Equal(t, "orlu In Tests", sys.Value)
+}

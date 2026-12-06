@@ -1,0 +1,25 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+/** @type {import('jest').Config} */
+
+const baseConfig = require('./jest.config.js');
+
+const config = {
+    ...baseConfig,
+    displayName: 'channels',
+    testPathIgnorePatterns: [
+        '/node_modules/',
+        '<rootDir>/src/packages/redux/',
+    ],
+    collectCoverageFrom: [
+        'src/**/*.{js,jsx,ts,tsx}',
+        '!src/packages/redux/**',
+    ],
+    coveragePathIgnorePatterns: [
+        '/node_modules/',
+        'src/packages/redux/',
+    ],
+};
+
+module.exports = config;

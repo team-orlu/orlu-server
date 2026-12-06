@@ -1,0 +1,77 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {
+    getGroup as fetchGroup,
+    getGroupStats,
+    getGroupSyncables as fetchGroupSyncables,
+    linkGroupSyncable,
+    patchGroup,
+    patchGroupSyncable,
+    unlinkGroupSyncable,
+} from '@orlu/redux/actions/groups';
+import {getProfilesInGroup} from '@orlu/redux/actions/users';
+import {
+    getGroup,
+    getGroupChannels,
+    getGroupMemberCount,
+    getGroupTeams,
+} from '@orlu/redux/selectors/entities/groups';
+import {getProfilesInGroup as selectProfilesInGroup} from '@orlu/redux/selectors/entities/users';
+
+import {setNavigationBlocked} from 'actions/admin_actions';
+
+import GroupDetails from './group_details';
+
+type OwnProps = {
+    match: {
+        params: {
+            group_id: string;
+        };
+    };
+};
+
+function mapStateToProps(state: GlobalState, props: OwnProps) {
+    const groupID = props.match.params.group_id;
+    const group = getGroup(state, groupID);
+    const groupTeams = getGroupTeams(state, groupID);
+    const groupChannels = getGroupChannels(state, groupID);
+    const members = selectProfilesInGroup(state, groupID);
+    const memberCount = getGroupMemberCount(state, groupID);
+
+    return {
+        groupID,
+        group,
+        groupTeams,
+        groupChannels,
+        members,
+        memberCount,
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators(
+            {
+                setNavigationBlocked,
+                getGroup: fetchGroup,
+                getMembers: getProfilesInGroup,
+                getGroupStats,
+                getGroupSyncables: fetchGroupSyncables,
+                link: linkGroupSyncable,
+                unlink: unlinkGroupSyncable,
+                patchGroupSyncable,
+                patchGroup,
+            },
+            dispatch,
+        ),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(GroupDetails);

@@ -1,0 +1,43 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import {connect} from 'react-redux';
+import {bindActionCreators} from 'redux';
+import type {Dispatch} from 'redux';
+
+import type {GlobalState} from '@orlu/types/store';
+
+import {linkLdapGroup, unlinkLdapGroup, getLdapGroups as fetchLdapGroups} from '@orlu/redux/actions/admin';
+import {createSelector} from '@orlu/redux/selectors/create_selector';
+import {getLdapGroups, getLdapGroupsCount} from '@orlu/redux/selectors/entities/admin';
+
+import GroupsList from './groups_list';
+
+const getSortedListOfLdapGroups = createSelector(
+    'getSortedListOfLdapGroups',
+    getLdapGroups,
+    (ldapGroups) => {
+        const groups = Object.values(ldapGroups);
+        groups.sort((a, b) => a.name.localeCompare(b.name));
+        return groups;
+    },
+);
+
+function mapStateToProps(state: GlobalState) {
+    return {
+        groups: getSortedListOfLdapGroups(state),
+        total: getLdapGroupsCount(state),
+    };
+}
+
+function mapDispatchToProps(dispatch: Dispatch) {
+    return {
+        actions: bindActionCreators({
+            getLdapGroups: fetchLdapGroups,
+            link: linkLdapGroup,
+            unlink: unlinkLdapGroup,
+        }, dispatch),
+    };
+}
+
+export default connect(mapStateToProps, mapDispatchToProps)(GroupsList);

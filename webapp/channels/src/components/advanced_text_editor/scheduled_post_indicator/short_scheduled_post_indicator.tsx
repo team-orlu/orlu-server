@@ -1,0 +1,39 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+import React from 'react';
+import {FormattedMessage} from 'react-intl';
+import {Link} from 'react-router-dom';
+
+import type {ChannelScheduledPostIndicatorData} from '@orlu/redux/selectors/entities/scheduled_posts';
+
+type Props = {
+    scheduledPostData: ChannelScheduledPostIndicatorData;
+    scheduledPostLinkURL: string;
+};
+
+export function ShortScheduledPostIndicator({scheduledPostData, scheduledPostLinkURL}: Props) {
+    if (scheduledPostData.count === 0) {
+        return null;
+    }
+
+    return (
+        <div
+            className='ScheduledPostIndicator'
+            data-testid='scheduledPostIndicator'
+        >
+            <FormattedMessage
+                id='scheduled_post.channel_indicator.with_other_user_late_time'
+                defaultMessage='You have {count, plural, =1 {one} other {#}} <a>scheduled {count, plural, =1 {message} other {messages}}</a>.'
+                values={{
+                    count: scheduledPostData.count,
+                    a: (chunks) => (
+                        <Link to={scheduledPostLinkURL}>
+                            {chunks}
+                        </Link>
+                    ),
+                }}
+            />
+        </div>
+    );
+}
