@@ -225,7 +225,6 @@ $sidebarOpacityAnimationDuration: 0.15s;
 
         .SidebarChannelNavigator_inviteUsers,
         .SidebarChannelNavigator_jumpToButton,
-        .SidebarFilters_filterButtontton,
         .SidebarChannelNavigator_backButton,
         .SidebarChannelNavigator_forwardButton {
             min-width: 28px;
@@ -305,15 +304,15 @@ $sidebarOpacityAnimationDuration: 0.15s;
     }
 
     .SidebarFilters .SidebarFilters_filterButton {
-        display: block;
+        display: flex;
         width: 28px;
         height: 28px;
+        align-items: center;
+        justify-content: center;
         border-radius: 4px;
         color: rgba(var(--sidebar-text-rgb), 0.64);
         font-size: 18px;
         font-weight: 400;
-        line-height: 26px;
-        text-align: center;
     }
 
     .SidebarFilters .SidebarFilters_filterButton:hover {
