@@ -2203,23 +2203,23 @@
   },
   {
     "id": "app.huddle.already_joined",
-    "translation": "다른 허들에 동시에 참여했습니다. 다시 시도해 주세요."
+    "translation": "다른 통화에 동시에 참여했습니다. 다시 시도해 주세요."
   },
   {
     "id": "app.huddle.archived_channel",
-    "translation": "보관된 채널에서는 허들을 쓸 수 없습니다."
+    "translation": "보관된 채널에서는 통화를 쓸 수 없습니다."
   },
   {
     "id": "app.huddle.disabled",
-    "translation": "이 서버에서는 허들 기능이 꺼져 있습니다."
+    "translation": "이 서버에서는 통화 기능이 꺼져 있습니다."
   },
   {
     "id": "app.huddle.ended",
-    "translation": "참여하는 동안 허들이 끝났습니다. 다시 시도해 주세요."
+    "translation": "참여하는 동안 통화가 끝났습니다. 다시 시도해 주세요."
   },
   {
     "id": "app.huddle.full",
-    "translation": "허들 인원이 가득 찼습니다."
+    "translation": "통화 인원이 가득 찼습니다."
   },
   {
     "id": "app.huddle.invalid_invite",
@@ -2235,15 +2235,15 @@
   },
   {
     "id": "app.huddle.no_permission",
-    "translation": "이 채널에서 허들을 사용할 권한이 없습니다."
+    "translation": "이 채널에서 통화를 사용할 권한이 없습니다."
   },
   {
     "id": "app.huddle.not_participant",
-    "translation": "이 허들에 참여하고 있지 않습니다."
+    "translation": "이 통화에 참여하고 있지 않습니다."
   },
   {
     "id": "app.huddle.post.started",
-    "translation": "허들을 시작했습니다"
+    "translation": "통화를 시작했습니다"
   },
   {
     "id": "app.huddle.sfu.app_error",
@@ -2251,7 +2251,7 @@
   },
   {
     "id": "app.huddle.store.app_error",
-    "translation": "허들 정보를 저장하지 못했습니다."
+    "translation": "통화 정보를 저장하지 못했습니다."
   },
   {
     "id": "app.import.attachment.bad_file.error",
@@ -3471,7 +3471,7 @@
   },
   {
     "id": "model.config.is_valid.huddle_max_participants.app_error",
-    "translation": "서비스 설정의 허들 최대 참여자 수가 올바르지 않습니다. 0보다 큰 정수여야 합니다."
+    "translation": "서비스 설정의 통화 최대 참여자 수가 올바르지 않습니다. 0보다 큰 정수여야 합니다."
   },
   {
     "id": "model.config.is_valid.image_proxy_type.app_error",
