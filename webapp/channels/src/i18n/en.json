@@ -25011,10 +25011,6 @@
     "defaultMessage": "Someone deleted the message on which you tried to post a comment.",
     "description": "Body of the dialog shown when the message the user tried to comment on was deleted by someone else."
   },
-  "post_header.update_status": {
-    "defaultMessage": "Update your status",
-    "description": "Inline button next to the current user's name on their own post, prompting them to set a custom status; shown when no status is set."
-  },
   "post_info.auto_responder": {
     "defaultMessage": "AUTOMATIC REPLY",
     "description": "Tag displayed next to the sender's name on automatic out-of-office reply messages; rendered in a small badge, uppercase in English."

@@ -6290,7 +6290,6 @@
   "post_delete.notPosted": "스레드에 메시지를 올리지 못했습니다",
   "post_delete.okay": "확인",
   "post_delete.someone": "스레드의 상위 메시지를 누군가 삭제했습니다.",
-  "post_header.update_status": "상태 변경",
   "post_info.auto_responder": "자동 응답",
   "post_info.comment_icon.tooltip.reply": "스레드",
   "post_info.copy": "텍스트 복사",
