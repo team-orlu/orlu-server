@@ -4,7 +4,7 @@
 import classNames from 'classnames';
 import React, {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom';
-import {useIntl} from 'react-intl';
+import {FormattedMessage, useIntl} from 'react-intl';
 import {useDispatch, useSelector} from 'react-redux';
 
 import type {HuddleParticipant} from '@orlu/types/huddles';
@@ -65,7 +65,10 @@ function ParticipantTile({participant, speaking}: {participant: HuddleParticipan
                 url={imageURLForUser(participant.user_id, user?.last_picture_update)}
                 username={user?.username}
             />
-            <span className='HuddleWindow__name'>
+            <span
+                className='HuddleWindow__name'
+                title={name}
+            >
                 {participant.muted && (
                     <i
                         role='img'
@@ -124,6 +127,17 @@ function HuddleWindowContent({target}: {target: Window}) {
                 />
                 <span className='HuddleWindow__channel'>{channel?.display_name}</span>
                 {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
+                <span
+                    className='HuddleWindow__count'
+                    role='img'
+                    aria-label={formatMessage({id: 'huddle.participant_count', defaultMessage: '{count, plural, one {# participant} other {# participants}}'}, {count: participants.length})}
+                >
+                    <i
+                        aria-hidden='true'
+                        className='icon icon-account-multiple-outline'
+                    />
+                    {participants.length}
+                </span>
             </header>
             <main className={classNames('HuddleWindow__stage', {'HuddleWindow__stage--screen': screenEntries.length > 0})}>
                 {screenEntries.length ? screenEntries.map(([userId, stream]) => (
@@ -189,12 +203,15 @@ function HuddleWindowContent({target}: {target: Window}) {
                     </button>
                 )}
                 <button
-                    className='btn btn-icon HuddleWindow__leave'
+                    className='btn btn-danger HuddleWindow__leave'
                     aria-label={leaveLabel}
                     title={leaveLabel}
                     onClick={leave}
                 >
-                    <i className='icon icon-phone-hangup'/>
+                    <FormattedMessage
+                        id='huddle.leave_short'
+                        defaultMessage='Leave'
+                    />
                 </button>
             </footer>
         </div>

@@ -64,6 +64,14 @@ describe('HuddleBar', () => {
         expect(controller.leave).toHaveBeenCalled();
     });
 
+    test('leave is a labelled button and the window opens from the title row', async () => {
+        const controller = makeController();
+        renderBar(controller);
+        expect(screen.getByRole('button', {name: 'Leave huddle'})).toHaveTextContent('Leave');
+        await userEvent.click(screen.getByRole('button', {name: 'Open huddle window'}));
+        expect(controller.openHuddleWindow).toHaveBeenCalled();
+    });
+
     test('shows invite and audio settings buttons', () => {
         renderBar(makeController());
         expect(screen.getByRole('button', {name: 'Invite people'})).toBeInTheDocument();

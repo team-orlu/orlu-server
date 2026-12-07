@@ -21979,6 +21979,10 @@
     "defaultMessage": "Leave huddle",
     "description": ""
   },
+  "huddle.leave_short": {
+    "defaultMessage": "Leave",
+    "description": "Text of the red button that leaves the huddle, in the sidebar huddle card and the huddle window"
+  },
   "huddle.mic_denied": {
     "defaultMessage": "Allow microphone access to join the huddle.",
     "description": ""
@@ -22006,6 +22010,10 @@
   "huddle.open_window": {
     "defaultMessage": "Open huddle window",
     "description": ""
+  },
+  "huddle.participant_count": {
+    "defaultMessage": "{count, plural, one {# participant} other {# participants}}",
+    "description": "Accessible label of the participant count in the huddle window header"
   },
   "huddle.post.ended": {
     "defaultMessage": "Huddle ended · {count, plural, one {# person} other {# people}} · {minutes} min",

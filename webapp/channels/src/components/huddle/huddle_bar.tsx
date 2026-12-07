@@ -119,6 +119,17 @@ export default function HuddleBar() {
                 />
                 <span className='HuddleBar__channel'>{channel?.display_name}</span>
                 {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
+                {!huddleWindow && (
+                    <WithTooltip title={windowLabel}>
+                        <button
+                            className='btn btn-icon btn-xs'
+                            aria-label={windowLabel}
+                            onClick={openHuddleWindow}
+                        >
+                            <i className='icon icon-arrow-expand'/>
+                        </button>
+                    </WithTooltip>
+                )}
             </div>
             <div className='HuddleBar__participants'>
                 {participants.map((p) => (
@@ -181,17 +192,6 @@ export default function HuddleBar() {
                     />
                 )}
                 {!failed && !detached && <HuddleDeviceMenu/>}
-                {!huddleWindow && (
-                    <WithTooltip title={windowLabel}>
-                        <button
-                            className='btn btn-icon btn-sm'
-                            aria-label={windowLabel}
-                            onClick={openHuddleWindow}
-                        >
-                            <i className='icon icon-open-in-new'/>
-                        </button>
-                    </WithTooltip>
-                )}
                 {huddle?.post_id && (
                     <WithTooltip title={threadLabel}>
                         <button
@@ -203,15 +203,16 @@ export default function HuddleBar() {
                         </button>
                     </WithTooltip>
                 )}
-                <WithTooltip title={leaveLabel}>
-                    <button
-                        className='btn btn-icon btn-sm HuddleBar__leave'
-                        aria-label={leaveLabel}
-                        onClick={leave}
-                    >
-                        <i className='icon icon-phone-hangup'/>
-                    </button>
-                </WithTooltip>
+                <button
+                    className='btn btn-sm btn-danger HuddleBar__leave'
+                    aria-label={leaveLabel}
+                    onClick={leave}
+                >
+                    <FormattedMessage
+                        id='huddle.leave_short'
+                        defaultMessage='Leave'
+                    />
+                </button>
             </div>
             {huddleWindow ? <HuddleWindow target={huddleWindow}/> : <HuddleScreenView/>}
         </div>
