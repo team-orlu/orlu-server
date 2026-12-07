@@ -94,6 +94,7 @@ const (
 	PropsAddChannelMember = "add_channel_member"
 
 	PostPropsAddedUserId              = "addedUserId"
+	PostPropsQuoteReply               = "orlu_reply_to" // webapp utils/quote_reply.ts QUOTE_REPLY_PROP
 	PostPropsDeleteBy                 = "deleteBy"
 	PostPropsOverrideIconURL          = "override_icon_url"
 	PostPropsOverrideIconEmoji        = "override_icon_emoji"

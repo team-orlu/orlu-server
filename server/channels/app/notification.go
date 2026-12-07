@@ -1158,6 +1158,13 @@ func (a *App) getExplicitMentionsAndKeywords(rctx request.CTX, post *model.Post,
 			}
 		}
 
+		// A quote reply mentions the author of the quoted post unless they turned it off.
+		if quotedUserID := a.quotedPostAuthor(rctx, post); quotedUserID != "" {
+			if profile, ok := profileMap[quotedUserID]; ok && profile.NotifyProps[model.QuoteReplyNotifyProp] != "false" {
+				mentions.addMention(quotedUserID, KeywordMention)
+			}
+		}
+
 		// Get users that have comment thread mentions enabled
 		if post.RootId != "" && parentPostList != nil {
 			for _, threadPost := range parentPostList.Posts {
@@ -1192,6 +1199,24 @@ func (a *App) getExplicitMentionsAndKeywords(rctx request.CTX, post *model.Post,
 	}
 
 	return mentions, keywords
+}
+
+// quotedPostAuthor returns the author of the post a quote reply points at. The client's copy of
+// the author is not trusted: the quoted post is loaded and must be in the reply's channel.
+func (a *App) quotedPostAuthor(rctx request.CTX, post *model.Post) string {
+	quote, ok := post.GetProp(model.PostPropsQuoteReply).(map[string]any)
+	if !ok {
+		return ""
+	}
+	quotedID, ok := quote["post_id"].(string)
+	if !ok || !model.IsValidId(quotedID) {
+		return ""
+	}
+	quoted, err := a.Srv().Store().Post().GetSingle(rctx, quotedID, false)
+	if err != nil || quoted.ChannelId != post.ChannelId {
+		return ""
+	}
+	return quoted.UserId
 }
 
 func (a *App) userAllowsEmail(rctx request.CTX, user *model.User, channelMemberNotificationProps model.StringMap, post *model.Post) bool {

@@ -48,6 +48,7 @@ const (
 	PushThreadsNotifyProp               = "push_threads"
 	EmailThreadsNotifyProp              = "email_threads"
 	ChannelMentionAutoFollowThreadsProp = "channel_mention_auto_follow_threads"
+	QuoteReplyNotifyProp                = "orlu_quote_reply"
 
 	DefaultLocale        = "en"
 	UserAuthServiceEmail = "email"
@@ -616,6 +617,7 @@ func (u *User) SetDefaultNotifications() {
 	u.NotifyProps[EmailThreadsNotifyProp] = UserNotifyAll
 	u.NotifyProps[PushThreadsNotifyProp] = UserNotifyAll
 	u.NotifyProps[ChannelMentionAutoFollowThreadsProp] = "true"
+	u.NotifyProps[QuoteReplyNotifyProp] = "true"
 }
 
 // parseMentionKeys splits raw on commas, trims whitespace, lowercases, and

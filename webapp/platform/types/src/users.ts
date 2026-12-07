@@ -27,6 +27,7 @@ export type UserNotifyProps = {
     auto_responder_active?: 'true' | 'false';
     auto_responder_message?: string;
     channel_mention_auto_follow_threads?: 'true' | 'false';
+    orlu_quote_reply?: 'true' | 'false';
 };
 
 export type UserProfile = {

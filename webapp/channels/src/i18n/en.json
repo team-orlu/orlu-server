@@ -30543,6 +30543,14 @@
     "defaultMessage": "Keywords that trigger notifications",
     "description": "Section title (and fieldset legend) in Settings > Notifications for the section where users choose keywords that trigger mention notifications."
   },
+  "user.settings.notifications.quoteReply.description": {
+    "defaultMessage": "Notify me when someone replies to my message in a channel.",
+    "description": "Help text for the reply notification setting in Settings > Notifications; a reply here is a quote reply to a channel message."
+  },
+  "user.settings.notifications.quoteReply.title": {
+    "defaultMessage": "Channel reply notifications",
+    "description": "Section title in Settings > Notifications; controls whether the user is notified when someone quote-replies to their message in a channel."
+  },
   "user.settings.notifications.sensitiveCustomWords": {
     "defaultMessage": "Other non case-sensitive words, press Tab or use commas to separate keywords:",
     "description": "Checkbox label in the 'Keywords that trigger notifications' section that enables a custom keyword input; the second half instructs how to separate entered keywords."

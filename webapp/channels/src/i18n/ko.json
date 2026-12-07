@@ -7567,6 +7567,8 @@
   "user.settings.notifications.keywordsWithHighlight.userModal.titleEndUser": "오를루 Professional로 알림 없이 키워드 강조 표시",
   "user.settings.notifications.keywordsWithNotification.extraInfo": "누군가 내 사용자 이름(\"@{username}\")이나 위에서 선택한 항목이 포함된 메시지를 보내면 알림을 받습니다.",
   "user.settings.notifications.keywordsWithNotification.title": "알림을 보내는 키워드",
+  "user.settings.notifications.quoteReply.description": "채널에서 누군가 내 메시지에 답글을 달면 알림을 받습니다.",
+  "user.settings.notifications.quoteReply.title": "답글 알림",
   "user.settings.notifications.sensitiveCustomWords": "대소문자를 구분하지 않는 기타 단어(Tab 키나 쉼표로 구분):",
   "user.settings.notifications.sensitiveName": "내 이름 \"{first_name}\"(대소문자 구분)",
   "user.settings.notifications.sensitiveUsername": "내 사용자 이름 \"{username}\"(대소문자 구분 안 함)",

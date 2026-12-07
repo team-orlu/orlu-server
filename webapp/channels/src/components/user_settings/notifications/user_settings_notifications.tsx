@@ -63,6 +63,7 @@ type State = {
     firstNameKey: boolean;
     channelKey: boolean;
     channelMentionAutoFollow: boolean;
+    quoteReply: boolean;
     autoResponderActive: boolean;
     autoResponderMessage: UserNotifyProps['auto_responder_message'];
     notifyCommentsLevel: UserNotifyProps['comments'];
@@ -138,6 +139,7 @@ function getDefaultStateFromProps(props: Props): State {
     let firstNameKey = false;
     let channelKey = false;
     let channelMentionAutoFollow = true;
+    let quoteReply = true;
     let isCustomKeysWithNotificationInputChecked = false;
     const customKeysWithNotification: MultiInputValue[] = [];
     const customKeysWithHighlight: MultiInputValue[] = [];
@@ -175,6 +177,7 @@ function getDefaultStateFromProps(props: Props): State {
         firstNameKey = props.user.notify_props?.first_name === 'true';
         channelKey = props.user.notify_props?.channel === 'true';
         channelMentionAutoFollow = props.user.notify_props?.channel_mention_auto_follow_threads !== 'false';
+        quoteReply = props.user.notify_props?.orlu_quote_reply !== 'false';
     }
 
     return {
@@ -196,6 +199,7 @@ function getDefaultStateFromProps(props: Props): State {
         firstNameKey,
         channelKey,
         channelMentionAutoFollow,
+        quoteReply,
         autoResponderActive,
         autoResponderMessage,
         notifyCommentsLevel: comments,
@@ -243,6 +247,7 @@ class NotificationsTab extends React.PureComponent<Props, State> {
         data.first_name = this.state.firstNameKey ? 'true' : 'false';
         data.channel = this.state.channelKey ? 'true' : 'false';
         data.channel_mention_auto_follow_threads = this.state.channelMentionAutoFollow ? 'true' : 'false';
+        data.orlu_quote_reply = this.state.quoteReply ? 'true' : 'false';
 
         if (this.state.desktopAndMobileSettingsDifferent) {
             data.push = this.state.pushActivity;
@@ -350,6 +355,10 @@ class NotificationsTab extends React.PureComponent<Props, State> {
 
     handleChangeForChannelMentionAutoFollowRadio = (value: boolean) => {
         this.setState({channelMentionAutoFollow: value});
+    };
+
+    handleChangeForQuoteReplyRadio = (value: boolean) => {
+        this.setState({quoteReply: value});
     };
 
     handleChangeForCustomKeysWithNotificationCheckbox = (event: ChangeEvent<HTMLInputElement>) => {
@@ -557,6 +566,90 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                 active={isSectionExpanded}
                 describe={describe}
                 section={UserSettingsNotificationSections.CHANNEL_MENTION_AUTO_FOLLOW}
+                updateSection={this.handleUpdateSection}
+                max={max}
+                areAllSectionsInactive={this.props.activeSection === ''}
+            />
+        );
+    };
+
+    createQuoteReplySection = () => {
+        const serverError = this.state.serverError;
+        const isSectionExpanded = this.props.activeSection === UserSettingsNotificationSections.QUOTE_REPLY;
+
+        let max = null;
+        if (isSectionExpanded) {
+            max = (
+                <SettingItemMax
+                    title={this.props.intl.formatMessage({id: 'user.settings.notifications.quoteReply.title', defaultMessage: 'Channel reply notifications'})}
+                    inputs={
+                        <fieldset>
+                            <legend className='form-legend hidden-label'>
+                                <FormattedMessage
+                                    id='user.settings.notifications.quoteReply.title'
+                                    defaultMessage='Channel reply notifications'
+                                />
+                            </legend>
+                            <div className='settings-radio-group'>
+                                <Radio
+                                    id='quoteReplyOn'
+                                    name='quoteReply'
+                                    checked={this.state.quoteReply}
+                                    onChange={() => this.handleChangeForQuoteReplyRadio(true)}
+                                >
+                                    <FormattedMessage
+                                        id='user.settings.notifications.channelMentionAutoFollow.on'
+                                        defaultMessage='On'
+                                    />
+                                </Radio>
+                                <Radio
+                                    id='quoteReplyOff'
+                                    name='quoteReply'
+                                    checked={!this.state.quoteReply}
+                                    onChange={() => this.handleChangeForQuoteReplyRadio(false)}
+                                >
+                                    <FormattedMessage
+                                        id='user.settings.notifications.channelMentionAutoFollow.off'
+                                        defaultMessage='Off'
+                                    />
+                                </Radio>
+                            </div>
+                        </fieldset>
+                    }
+                    extraInfo={
+                        <span>
+                            <FormattedMessage
+                                id='user.settings.notifications.quoteReply.description'
+                                defaultMessage='Notify me when someone replies to my message in a channel.'
+                            />
+                        </span>
+                    }
+                    submit={this.handleSubmit}
+                    saving={this.state.isSaving}
+                    serverError={serverError}
+                    updateSection={this.handleUpdateSection}
+                />
+            );
+        }
+
+        const describe = this.state.quoteReply ? (
+            <FormattedMessage
+                id='user.settings.notifications.channelMentionAutoFollow.on'
+                defaultMessage='On'
+            />
+        ) : (
+            <FormattedMessage
+                id='user.settings.notifications.channelMentionAutoFollow.off'
+                defaultMessage='Off'
+            />
+        );
+
+        return (
+            <SettingItem
+                title={this.props.intl.formatMessage({id: 'user.settings.notifications.quoteReply.title', defaultMessage: 'Channel reply notifications'})}
+                active={isSectionExpanded}
+                describe={describe}
+                section={UserSettingsNotificationSections.QUOTE_REPLY}
                 updateSection={this.handleUpdateSection}
                 max={max}
                 areAllSectionsInactive={this.props.activeSection === ''}
@@ -1042,6 +1135,7 @@ class NotificationsTab extends React.PureComponent<Props, State> {
 
     render() {
         const channelMentionAutoFollowSection = this.createChannelMentionAutoFollowSection();
+        const quoteReplySection = this.createQuoteReplySection();
         const keywordsWithNotificationSection = this.createKeywordsWithNotificationSection();
         const keywordsWithHighlightSection = this.createKeywordsWithHighlightSection();
         const commentsSection = this.createCommentsSection();
@@ -1125,6 +1219,8 @@ class NotificationsTab extends React.PureComponent<Props, State> {
                         onChange={this.handleEmailRadio}
                         threads={this.state.emailThreads || ''}
                     />
+                    <div className='divider-light'/>
+                    {quoteReplySection}
                     <div className='divider-light'/>
                     {channelMentionAutoFollowSection}
                     <div className='divider-light'/>

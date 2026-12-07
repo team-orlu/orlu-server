@@ -3907,3 +3907,59 @@ func TestShouldAckWebsocketNotification(t *testing.T) {
 		assert.True(t, shouldAckWebsocketNotification(model.ChannelTypeGroup, model.UserNotifyNone, model.ChannelNotifyMention))
 	})
 }
+
+func TestGetExplicitMentionsAndKeywordsQuoteReply(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := Setup(t).InitBasic(t)
+
+	replier := th.BasicUser
+	author := th.BasicUser2
+	th.AddUserToChannel(t, author, th.BasicChannel)
+
+	quoted := th.CreatePost(t, th.BasicChannel, func(p *model.Post) { p.UserId = author.Id })
+	otherChannelPost := th.CreatePost(t, th.CreateChannel(t, th.BasicTeam))
+
+	reply := func(quotedID, claimedUserID string) *model.Post {
+		return &model.Post{
+			UserId:    replier.Id,
+			ChannelId: th.BasicChannel.Id,
+			Message:   "reply",
+			Props: model.StringInterface{
+				model.PostPropsQuoteReply: map[string]any{"post_id": quotedID, "user_id": claimedUserID, "message": "hi"},
+			},
+		}
+	}
+	mentionsFor := func(post *model.Post, profiles ...*model.User) map[string]MentionType {
+		profileMap := map[string]*model.User{}
+		for _, p := range profiles {
+			profileMap[p.Id] = p
+		}
+		mentions, _ := th.App.getExplicitMentionsAndKeywords(th.Context, post, th.BasicChannel, profileMap, nil, map[string]model.StringMap{}, nil)
+		return mentions.Mentions
+	}
+
+	t.Run("mentions the quoted post's author, not the client's claim", func(t *testing.T) {
+		mentions := mentionsFor(reply(quoted.Id, th.SystemAdminUser.Id), replier, author, th.SystemAdminUser)
+		assert.Equal(t, KeywordMention, mentions[author.Id])
+		assert.NotContains(t, mentions, th.SystemAdminUser.Id)
+	})
+
+	t.Run("ignores a quoted post from another channel", func(t *testing.T) {
+		mentions := mentionsFor(reply(otherChannelPost.Id, author.Id), replier, author)
+		assert.Empty(t, mentions)
+	})
+
+	t.Run("respects the author's opt-out", func(t *testing.T) {
+		optedOut := author.DeepCopy()
+		optedOut.NotifyProps[model.QuoteReplyNotifyProp] = "false"
+		mentions := mentionsFor(reply(quoted.Id, author.Id), replier, optedOut)
+		assert.Empty(t, mentions)
+	})
+
+	t.Run("does not mention yourself", func(t *testing.T) {
+		self := reply(quoted.Id, author.Id)
+		self.UserId = author.Id
+		mentions := mentionsFor(self, author)
+		assert.Empty(t, mentions)
+	})
+}
