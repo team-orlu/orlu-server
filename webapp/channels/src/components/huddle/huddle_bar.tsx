@@ -105,6 +105,7 @@ export default function HuddleBar() {
     const windowLabel = formatMessage({id: 'huddle.open_window', defaultMessage: 'Open huddle window'});
     const threadLabel = formatMessage({id: 'huddle.open_thread', defaultMessage: 'Open thread'});
     const leaveLabel = formatMessage({id: 'huddle.leave', defaultMessage: 'Leave huddle'});
+    const noMedia = failed || detached;
 
     return (
         <div
@@ -112,90 +113,85 @@ export default function HuddleBar() {
             role='region'
             aria-label={formatMessage({id: 'huddle.bar', defaultMessage: 'Huddle'})}
         >
-            <div className='HuddleBar__title'>
-                <i
-                    aria-hidden='true'
-                    className='icon icon-headphones'
-                />
-                <span className='HuddleBar__channel'>{channel?.display_name}</span>
-                {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
-                {!huddleWindow && (
-                    <WithTooltip title={windowLabel}>
-                        <button
-                            className='btn btn-icon btn-xs'
-                            aria-label={windowLabel}
-                            onClick={openHuddleWindow}
-                        >
-                            <i className='icon icon-arrow-expand'/>
-                        </button>
-                    </WithTooltip>
-                )}
-            </div>
-            <div className='HuddleBar__participants'>
-                {participants.map((p) => (
-                    <HuddleParticipantAvatar
-                        key={p.user_id}
-                        participant={p}
-                        speaking={speaking[p.user_id]}
-                    />
-                ))}
-            </div>
-            {(failed || detached) && (
-                <button
-                    className='btn btn-xs btn-tertiary HuddleBar__rejoin'
-                    onClick={() => join(mine.channelId)}
-                >
-                    {failed ? (
-                        <FormattedMessage
-                            id='huddle.rejoin'
-                            defaultMessage='Disconnected. Rejoin'
+            <div className='HuddleBar__info'>
+                <div className='HuddleBar__participants'>
+                    {participants.map((p) => (
+                        <HuddleParticipantAvatar
+                            key={p.user_id}
+                            participant={p}
+                            speaking={speaking[p.user_id]}
                         />
-                    ) : (
+                    ))}
+                </div>
+                <div className='HuddleBar__text'>
+                    <span className='HuddleBar__channel'>
                         <FormattedMessage
-                            id='huddle.join_here'
-                            defaultMessage='Join in this tab'
+                            id='huddle.title'
+                            defaultMessage='Huddle in {channel}'
+                            values={{channel: channel?.display_name ?? ''}}
                         />
-                    )}
-                </button>
-            )}
+                    </span>
+                    {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
+                </div>
+            </div>
             <div className='HuddleBar__actions'>
-                <WithTooltip
-                    title={muteLabel}
-                    shortcut={MUTE_SHORTCUT}
-                >
+                {noMedia ? (
                     <button
-                        className={classNames('btn btn-icon btn-sm', {'HuddleBar__button--muted': muted})}
-                        aria-label={muteLabel}
-                        aria-pressed={muted}
-                        disabled={failed || detached}
-                        onClick={toggleMute}
+                        className='btn btn-sm btn-tertiary HuddleBar__rejoin'
+                        onClick={() => join(mine.channelId)}
                     >
-                        <i className={muted ? 'icon icon-microphone-off' : 'icon icon-microphone'}/>
+                        {failed ? (
+                            <FormattedMessage
+                                id='huddle.rejoin'
+                                defaultMessage='Disconnected. Rejoin'
+                            />
+                        ) : (
+                            <FormattedMessage
+                                id='huddle.join_here'
+                                defaultMessage='Join in this tab'
+                            />
+                        )}
                     </button>
-                </WithTooltip>
-                {!failed && !detached && Boolean(navigator.mediaDevices?.getDisplayMedia) && (
-                    <WithTooltip title={shareLabel}>
-                        <button
-                            className={classNames('btn btn-icon btn-sm', {'HuddleBar__button--sharing': sharing})}
-                            aria-label={shareLabel}
-                            aria-pressed={sharing}
-                            onClick={toggleScreenShare}
-                        >
-                            <i className={sharing ? 'icon icon-monitor-off' : 'icon icon-monitor-share'}/>
-                        </button>
-                    </WithTooltip>
+                ) : (
+                    <>
+                        <div className='HuddleControl__group'>
+                            <WithTooltip
+                                title={muteLabel}
+                                shortcut={MUTE_SHORTCUT}
+                            >
+                                <button
+                                    className={classNames('btn btn-icon HuddleControl', {'HuddleControl--on': !muted})}
+                                    aria-label={muteLabel}
+                                    aria-pressed={muted}
+                                    onClick={toggleMute}
+                                >
+                                    <i className={muted ? 'icon icon-microphone-off' : 'icon icon-microphone'}/>
+                                </button>
+                            </WithTooltip>
+                            <HuddleDeviceMenu/>
+                        </div>
+                        {Boolean(navigator.mediaDevices?.getDisplayMedia) && (
+                            <WithTooltip title={shareLabel}>
+                                <button
+                                    className={classNames('btn btn-icon HuddleControl', {'HuddleControl--on': sharing})}
+                                    aria-label={shareLabel}
+                                    aria-pressed={sharing}
+                                    onClick={toggleScreenShare}
+                                >
+                                    <i className={sharing ? 'icon icon-monitor-off' : 'icon icon-monitor-share'}/>
+                                </button>
+                            </WithTooltip>
+                        )}
+                        <HuddleInviteMenu
+                            huddleId={mine.huddleId}
+                            channelId={mine.channelId}
+                        />
+                    </>
                 )}
-                {!failed && !detached && (
-                    <HuddleInviteMenu
-                        huddleId={mine.huddleId}
-                        channelId={mine.channelId}
-                    />
-                )}
-                {!failed && !detached && <HuddleDeviceMenu/>}
                 {huddle?.post_id && (
                     <WithTooltip title={threadLabel}>
                         <button
-                            className='btn btn-icon btn-sm'
+                            className='btn btn-icon HuddleControl'
                             aria-label={threadLabel}
                             onClick={() => dispatch(selectPostById(huddle.post_id))}
                         >
@@ -203,8 +199,21 @@ export default function HuddleBar() {
                         </button>
                     </WithTooltip>
                 )}
+            </div>
+            <div className='HuddleBar__end'>
+                {!huddleWindow && (
+                    <WithTooltip title={windowLabel}>
+                        <button
+                            className='btn btn-icon HuddleControl'
+                            aria-label={windowLabel}
+                            onClick={openHuddleWindow}
+                        >
+                            <i className='icon icon-open-in-new'/>
+                        </button>
+                    </WithTooltip>
+                )}
                 <button
-                    className='btn btn-sm btn-danger HuddleBar__leave'
+                    className='btn btn-danger HuddleLeave'
                     aria-label={leaveLabel}
                     onClick={leave}
                 >

@@ -48,6 +48,7 @@ export function HuddleAvatarStack({huddleId}: {huddleId: string}) {
 export default function SidebarHuddleIndicator({channelId}: {channelId: string}) {
     const {formatMessage} = useIntl();
     const huddle = useSelector((state: GlobalState) => (isHuddlesEnabled(state) ? getHuddleForChannel(state, channelId) : undefined));
+    const count = useSelector((state: GlobalState) => (huddle ? getHuddleParticipants(state, huddle.id).length : 0));
     if (!huddle) {
         return null;
     }
@@ -57,11 +58,12 @@ export default function SidebarHuddleIndicator({channelId}: {channelId: string})
             className='SidebarHuddleIndicator'
             aria-label={formatMessage({id: 'huddle.in_progress', defaultMessage: 'Huddle in progress'})}
         >
+            <HuddleAvatarStack huddleId={huddle.id}/>
             <i
                 aria-hidden='true'
                 className='icon icon-headphones'
             />
-            <HuddleAvatarStack huddleId={huddle.id}/>
+            <span className='SidebarHuddleIndicator__count'>{count}</span>
         </span>
     );
 }

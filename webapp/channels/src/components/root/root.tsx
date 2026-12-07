@@ -19,6 +19,7 @@ import GlobalClassificationBanner from 'components/global_classification_banner'
 import GlobalHeader from 'components/global_header';
 import {HFRoute} from 'components/header_footer_route/header_footer_route';
 import {HFTRoute, LoggedInHFTRoute} from 'components/header_footer_template_route';
+import HuddleBar from 'components/huddle/huddle_bar';
 import {HuddleControllerProvider} from 'components/huddle/huddle_controller';
 import HuddleInviteCard from 'components/huddle/huddle_invite_card';
 import InitialLoadingScreen from 'components/initial_loading_screen';
@@ -405,8 +406,8 @@ export default class Root extends React.PureComponent<Props, State> {
                         <GlobalHeader/>
                         <CloudEffects/>
                         <TeamSidebar/>
-                        <div className='main-wrapper'>
-                            <HuddleControllerProvider>
+                        <HuddleControllerProvider>
+                            <div className='main-wrapper'>
                                 <Switch>
                                     <LoggedInRoute
                                         path={`/:team(${TEAM_NAME_PATH_PATTERN})`}
@@ -416,8 +417,9 @@ export default class Root extends React.PureComponent<Props, State> {
                                 </Switch>
                                 <SidebarRight/>
                                 <HuddleInviteCard/>
-                            </HuddleControllerProvider>
-                        </div>
+                            </div>
+                            <HuddleBar/>
+                        </HuddleControllerProvider>
                         <GlobalClassificationBanner position='bottom'/>
                         <Readout/>
                     </WithUserTheme>

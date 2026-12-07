@@ -69,7 +69,7 @@ export default function HuddleInviteMenu({huddleId, channelId}: Props) {
         <Menu.Container
             menuButton={{
                 id: 'huddleInviteButton',
-                class: 'btn btn-icon btn-sm',
+                class: 'btn btn-icon HuddleControl',
                 'aria-label': label,
                 children: <i className='icon icon-account-plus-outline'/>,
             }}

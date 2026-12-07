@@ -22013,7 +22013,7 @@
   },
   "huddle.participant_count": {
     "defaultMessage": "{count, plural, one {# participant} other {# participants}}",
-    "description": "Accessible label of the participant count in the huddle window header"
+    "description": "Participant count shown next to the title in the huddle window header"
   },
   "huddle.post.ended": {
     "defaultMessage": "Huddle ended · {count, plural, one {# person} other {# people}} · {minutes} min",
@@ -22058,6 +22058,10 @@
   "huddle.stop_screen_share": {
     "defaultMessage": "Stop sharing",
     "description": ""
+  },
+  "huddle.title": {
+    "defaultMessage": "Huddle in {channel}",
+    "description": "Title of the huddle bar at the bottom of the app and of the huddle window; channel is the channel name"
   },
   "huddle.unmute": {
     "defaultMessage": "Unmute",

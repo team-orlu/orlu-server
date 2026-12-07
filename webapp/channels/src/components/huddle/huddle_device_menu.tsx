@@ -43,9 +43,9 @@ export default function HuddleDeviceMenu() {
         <Menu.Container
             menuButton={{
                 id: 'huddleDeviceButton',
-                class: 'btn btn-icon btn-sm',
+                class: 'btn btn-icon HuddleControl HuddleControl--chevron',
                 'aria-label': label,
-                children: <i className='icon icon-cog-outline'/>,
+                children: <i className='icon icon-chevron-up'/>,
             }}
             menuButtonTooltip={{text: label}}
             menu={{

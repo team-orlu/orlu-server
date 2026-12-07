@@ -125,19 +125,21 @@ function HuddleWindowContent({target}: {target: Window}) {
                     aria-hidden='true'
                     className='icon icon-headphones'
                 />
-                <span className='HuddleWindow__channel'>{channel?.display_name}</span>
-                {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
-                <span
-                    className='HuddleWindow__count'
-                    role='img'
-                    aria-label={formatMessage({id: 'huddle.participant_count', defaultMessage: '{count, plural, one {# participant} other {# participants}}'}, {count: participants.length})}
-                >
-                    <i
-                        aria-hidden='true'
-                        className='icon icon-account-multiple-outline'
+                <span className='HuddleWindow__channel'>
+                    <FormattedMessage
+                        id='huddle.title'
+                        defaultMessage='Huddle in {channel}'
+                        values={{channel: channel?.display_name ?? ''}}
                     />
-                    {participants.length}
                 </span>
+                <span className='HuddleWindow__count'>
+                    <FormattedMessage
+                        id='huddle.participant_count'
+                        defaultMessage='{count, plural, one {# participant} other {# participants}}'
+                        values={{count: participants.length}}
+                    />
+                </span>
+                {huddle?.create_at ? <Elapsed since={huddle.create_at}/> : null}
             </header>
             <main className={classNames('HuddleWindow__stage', {'HuddleWindow__stage--screen': screenEntries.length > 0})}>
                 {screenEntries.length ? screenEntries.map(([userId, stream]) => (
@@ -167,43 +169,45 @@ function HuddleWindowContent({target}: {target: Window}) {
                 </div>
             )}
             <footer className='HuddleWindow__controls'>
-                <button
-                    className={classNames('btn btn-icon', {'HuddleBar__button--muted': muted})}
-                    aria-label={muteLabel}
-                    aria-pressed={muted}
-                    title={muteLabel}
-                    disabled={noMedia}
-                    onClick={toggleMute}
-                >
-                    <i className={muted ? 'icon icon-microphone-off' : 'icon icon-microphone'}/>
-                </button>
-                {Boolean(navigator.mediaDevices?.getDisplayMedia) && (
+                <div className='HuddleWindow__actions'>
                     <button
-                        className={classNames('btn btn-icon', {'HuddleBar__button--sharing': sharing})}
-                        aria-label={shareLabel}
-                        aria-pressed={sharing}
-                        title={shareLabel}
+                        className={classNames('btn btn-icon HuddleControl', {'HuddleControl--on': !muted})}
+                        aria-label={muteLabel}
+                        aria-pressed={muted}
+                        title={muteLabel}
                         disabled={noMedia}
-                        onClick={toggleScreenShare}
+                        onClick={toggleMute}
                     >
-                        <i className={sharing ? 'icon icon-monitor-off' : 'icon icon-monitor-share'}/>
+                        <i className={muted ? 'icon icon-microphone-off' : 'icon icon-microphone'}/>
                     </button>
-                )}
-                {huddle?.post_id && (
-                    <button
-                        className='btn btn-icon'
-                        aria-label={threadLabel}
-                        title={threadLabel}
-                        onClick={() => {
-                            dispatch(selectPostById(huddle.post_id));
-                            window.focus();
-                        }}
-                    >
-                        <i className='icon icon-message-text-outline'/>
-                    </button>
-                )}
+                    {Boolean(navigator.mediaDevices?.getDisplayMedia) && (
+                        <button
+                            className={classNames('btn btn-icon HuddleControl', {'HuddleControl--on': sharing})}
+                            aria-label={shareLabel}
+                            aria-pressed={sharing}
+                            title={shareLabel}
+                            disabled={noMedia}
+                            onClick={toggleScreenShare}
+                        >
+                            <i className={sharing ? 'icon icon-monitor-off' : 'icon icon-monitor-share'}/>
+                        </button>
+                    )}
+                    {huddle?.post_id && (
+                        <button
+                            className='btn btn-icon HuddleControl'
+                            aria-label={threadLabel}
+                            title={threadLabel}
+                            onClick={() => {
+                                dispatch(selectPostById(huddle.post_id));
+                                window.focus();
+                            }}
+                        >
+                            <i className='icon icon-message-text-outline'/>
+                        </button>
+                    )}
+                </div>
                 <button
-                    className='btn btn-danger HuddleWindow__leave'
+                    className='btn btn-danger HuddleLeave'
                     aria-label={leaveLabel}
                     title={leaveLabel}
                     onClick={leave}
