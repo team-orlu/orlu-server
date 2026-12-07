@@ -45,7 +45,7 @@ jest.mock('components/suggestion/at_mention_provider', () => ({
         handlePretextChanged(pretext: string, resultCallback: (results: any) => void) {
             mockAtMentionPretexts.push(pretext);
             const trigger = pretext.lastIndexOf('@');
-            if (trigger === -1) {
+            if (trigger === -1 || pretext.slice(trigger).includes('\n')) {
                 return false;
             }
 
@@ -343,9 +343,9 @@ describe('WysiwygSuggestionList', () => {
         });
 
         test('Shift+Enter starts a new line instead of completing the open suggestion', () => {
-            render(['~town-square']);
+            render(['@sysadmin']);
             act(() => {
-                editor.chain().insertContent('hello ~tow').run();
+                editor.chain().insertContent('hello @sys').run();
             });
             expect(screen.getByTestId('suggestion-list')).toBeInTheDocument();
 
@@ -354,29 +354,19 @@ describe('WysiwygSuggestionList', () => {
             });
 
             expect(paragraphContent()).toEqual([
-                {type: 'text', text: 'hello ~tow'},
+                {type: 'text', text: 'hello @sys'},
                 {type: 'hardBreak'},
             ]);
             expect(screen.queryByTestId('suggestion-list')).not.toBeInTheDocument();
         });
 
-        test('completes a channel after a user mention without replacing the mention', async () => {
+        test('does not suggest channels when typing ~', () => {
             render(['~town-square']);
             act(() => {
-                editor.chain().insertContent([
-                    {type: 'mention', attrs: {char: '@', name: 'sysadmin'}},
-                    {type: 'text', text: ' ~Town'},
-                ]).run();
+                editor.chain().insertContent('hello ~tow').run();
             });
 
-            await userEvent.click(screen.getByRole('button', {name: '~town-square'}));
-
-            expect(paragraphContent()).toEqual([
-                {type: 'mention', attrs: {char: '@', name: 'sysadmin'}},
-                {type: 'text', text: ' '},
-                {type: 'mention', attrs: {char: '~', name: 'town-square'}},
-                {type: 'text', text: ' '},
-            ]);
+            expect(screen.queryByTestId('suggestion-list')).not.toBeInTheDocument();
         });
     });
 });

@@ -6,13 +6,11 @@ import isEqual from 'lodash/isEqual';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useDispatch, useSelector} from 'react-redux';
 
-import type {Channel} from '@orlu/types/channels';
-import type {ServerError} from '@orlu/types/errors';
 import type {Group} from '@orlu/types/groups';
 
 import {addMessageIntoHistory} from '@orlu/redux/actions/posts';
 import Permissions from '@orlu/redux/constants/permissions';
-import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+import {getLicense} from '@orlu/redux/selectors/entities/general';
 import {getAssociatedGroupsForReference} from '@orlu/redux/selectors/entities/groups';
 import {makeGetProfilesForThread} from '@orlu/redux/selectors/entities/posts';
 import {haveIChannelPermission} from '@orlu/redux/selectors/entities/roles';
@@ -20,12 +18,10 @@ import {getCurrentTeamId} from '@orlu/redux/selectors/entities/teams';
 import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
 import type {ActionResult} from '@orlu/redux/types/actions';
 
-import {autocompleteChannels} from 'actions/channel_actions';
 import {autocompleteUsersInChannel} from 'actions/views/channel';
 import {searchAssociatedGroupsForReference} from 'actions/views/group';
 
 import AtMentionProvider from 'components/suggestion/at_mention_provider';
-import ChannelMentionProvider from 'components/suggestion/channel_mention_provider';
 import CommandProvider from 'components/suggestion/command_provider/command_provider';
 import EmoticonProvider from 'components/suggestion/emoticon_provider';
 import SuggestionList from 'components/suggestion/suggestion_list';
@@ -150,7 +146,6 @@ const WysiwygSuggestionList = ({editor, channelId, rootId, onSubmit}: Props) => 
     const currentUserId = useSelector(getCurrentUserId);
     const currentTeamId = useSelector(getCurrentTeamId);
     const license = useSelector(getLicense);
-    const config = useSelector(getConfig);
 
     const useGroupMentions = license?.IsLicensed === 'true' && license?.LDAPGroups === 'true';
     const autocompleteGroups = useSelector((state: GlobalState) => {
@@ -162,7 +157,6 @@ const WysiwygSuggestionList = ({editor, channelId, rootId, onSubmit}: Props) => 
 
     const getProfilesForThread = useMemo(() => makeGetProfilesForThread(), []);
     const priorityProfiles = useSelector((state: GlobalState) => getProfilesForThread(state, rootId ?? ''));
-    const delayChannelAutocomplete = config.DelayChannelAutocomplete === 'true';
 
     const matchedPretextRef = useRef('');
 
@@ -182,13 +176,9 @@ const WysiwygSuggestionList = ({editor, channelId, rootId, onSubmit}: Props) => 
                 searchAssociatedGroupsForReference: (prefix: string) => dispatch(searchAssociatedGroupsForReference(prefix, currentTeamId, channelId)) as Promise<ActionResult<Group[]>>,
                 priorityProfiles,
             }),
-            new ChannelMentionProvider(
-                (term: string, success: (channels: Channel[]) => void, error: (err: ServerError) => void) => dispatch(autocompleteChannels(term, success, error)),
-                delayChannelAutocomplete,
-            ),
             new EmoticonProvider(),
         ];
-    }, [dispatch, currentUserId, channelId, rootId, currentTeamId, autocompleteGroups, priorityProfiles, delayChannelAutocomplete]);
+    }, [dispatch, currentUserId, channelId, rootId, currentTeamId, autocompleteGroups, priorityProfiles]);
 
     const handleReceivedSuggestions = useCallback((suggestions: ProviderResults) => {
         const normalized = normalizeResultsFromProvider(suggestions);

@@ -66,14 +66,12 @@ describe('components/TextBox', () => {
         rootId: 'rootId',
         currentUserId: 'currentUserId',
         currentTeamId: 'currentTeamId',
-        delayChannelAutocomplete: false,
         autocompleteGroups: [
             TestHelper.getGroupMock({id: 'gid1'}),
             TestHelper.getGroupMock({id: 'gid2'}),
         ],
         actions: {
             autocompleteUsersInChannel: jest.fn(),
-            autocompleteChannels: jest.fn(),
             searchAssociatedGroupsForReference: jest.fn(),
         },
         useChannelMentions: true,

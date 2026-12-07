@@ -8,14 +8,13 @@ import type {Dispatch} from 'redux';
 import type {GlobalState} from '@orlu/types/store';
 
 import Permissions from '@orlu/redux/constants/permissions';
-import {getConfig, getLicense} from '@orlu/redux/selectors/entities/general';
+import {getLicense} from '@orlu/redux/selectors/entities/general';
 import {getAssociatedGroupsForReference} from '@orlu/redux/selectors/entities/groups';
 import {makeGetProfilesForThread} from '@orlu/redux/selectors/entities/posts';
 import {haveIChannelPermission} from '@orlu/redux/selectors/entities/roles';
 import {getCurrentTeamId} from '@orlu/redux/selectors/entities/teams';
 import {getCurrentUserId} from '@orlu/redux/selectors/entities/users';
 
-import {autocompleteChannels} from 'actions/channel_actions';
 import {autocompleteUsersInChannel} from 'actions/views/channel';
 import {searchAssociatedGroupsForReference} from 'actions/views/group';
 
@@ -46,7 +45,6 @@ const makeMapStateToProps = () => {
             currentTeamId: teamId,
             autocompleteGroups,
             priorityProfiles: getProfilesForThread(state, ownProps.rootId ?? ''),
-            delayChannelAutocomplete: getConfig(state).DelayChannelAutocomplete === 'true',
         };
     };
 };
@@ -54,7 +52,6 @@ const makeMapStateToProps = () => {
 const mapDispatchToProps = (dispatch: Dispatch) => ({
     actions: bindActionCreators({
         autocompleteUsersInChannel,
-        autocompleteChannels,
         searchAssociatedGroupsForReference,
     }, dispatch),
 });

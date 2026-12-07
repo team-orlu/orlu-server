@@ -6,7 +6,6 @@ import React from 'react';
 import type {ChangeEvent, ElementType, FocusEvent, JSX, KeyboardEvent, MouseEvent} from 'react';
 import {FormattedMessage} from 'react-intl';
 
-import type {Channel} from '@orlu/types/channels';
 import type {Group} from '@orlu/types/groups';
 import type {UserProfile} from '@orlu/types/users';
 
@@ -15,7 +14,6 @@ import type {ActionResult} from '@orlu/redux/types/actions';
 import AutosizeTextarea from 'components/autosize_textarea';
 import PostMarkdown from 'components/post_markdown';
 import AtMentionProvider from 'components/suggestion/at_mention_provider';
-import ChannelMentionProvider from 'components/suggestion/channel_mention_provider';
 import CommandProvider from 'components/suggestion/command_provider/command_provider';
 import EmoticonProvider from 'components/suggestion/emoticon_provider';
 import type Provider from 'components/suggestion/provider';
@@ -58,10 +56,8 @@ export type Props = {
     currentTeamId: string;
     preview?: boolean;
     autocompleteGroups: Group[] | null;
-    delayChannelAutocomplete: boolean;
     actions: {
         autocompleteUsersInChannel: (prefix: string, channelId: string) => Promise<ActionResult>;
-        autocompleteChannels: (term: string, success: (channels: Channel[]) => void, error: () => void) => Promise<ActionResult>;
         searchAssociatedGroupsForReference: (prefix: string, teamId: string, channelId: string) => Promise<ActionResult>;
     };
     useChannelMentions: boolean;
@@ -102,7 +98,6 @@ export default class Textbox extends React.PureComponent<Props> {
                 searchAssociatedGroupsForReference: (prefix: string) => this.props.actions.searchAssociatedGroupsForReference(prefix, this.props.currentTeamId, this.props.channelId),
                 priorityProfiles: this.props.priorityProfiles,
             }),
-            new ChannelMentionProvider(props.actions.autocompleteChannels, props.delayChannelAutocomplete),
             new EmoticonProvider(),
         );
 
@@ -157,16 +152,6 @@ export default class Textbox extends React.PureComponent<Props> {
                         teamId: this.props.currentTeamId,
                         channelId: this.props.channelId,
                         rootId: this.props.rootId,
-                    });
-                }
-            }
-        }
-
-        if (this.props.delayChannelAutocomplete !== prevProps.delayChannelAutocomplete) {
-            for (const provider of this.suggestionProviders) {
-                if (provider instanceof ChannelMentionProvider) {
-                    provider.setProps({
-                        delayChannelAutocomplete: this.props.delayChannelAutocomplete,
                     });
                 }
             }
