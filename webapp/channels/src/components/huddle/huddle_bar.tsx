@@ -23,7 +23,7 @@ import {imageURLForUser} from 'utils/utils';
 import type {GlobalState} from 'types/store';
 
 import {useHuddleController} from './huddle_controller';
-import HuddleDeviceMenu from './huddle_device_menu';
+import HuddleDeviceMenu, {canPickSpeaker} from './huddle_device_menu';
 import HuddleInviteMenu from './huddle_invite_menu';
 import HuddleScreenView from './huddle_screen_view';
 import HuddleWindow from './huddle_window';
@@ -168,8 +168,9 @@ export default function HuddleBar() {
                                     <i className={muted ? 'icon icon-microphone-off' : 'icon icon-microphone'}/>
                                 </button>
                             </WithTooltip>
-                            <HuddleDeviceMenu/>
+                            <HuddleDeviceMenu kind='audioinput'/>
                         </div>
+                        {canPickSpeaker && <HuddleDeviceMenu kind='audiooutput'/>}
                         {Boolean(navigator.mediaDevices?.getDisplayMedia) && (
                             <WithTooltip title={shareLabel}>
                                 <button

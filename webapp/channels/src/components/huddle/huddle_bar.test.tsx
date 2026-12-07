@@ -72,10 +72,10 @@ describe('HuddleBar', () => {
         expect(controller.openHuddleWindow).toHaveBeenCalled();
     });
 
-    test('shows invite and audio settings buttons', () => {
+    test('shows invite and microphone picker buttons', () => {
         renderBar(makeController());
         expect(screen.getByRole('button', {name: 'Invite people'})).toBeInTheDocument();
-        expect(screen.getByRole('button', {name: 'Audio settings'})).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Choose microphone'})).toBeInTheDocument();
     });
 
     test('share screen button toggles sharing when the browser can capture', async () => {

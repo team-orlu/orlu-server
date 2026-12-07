@@ -21931,10 +21931,6 @@
     "defaultMessage": "Calls in your channels and direct messages",
     "description": ""
   },
-  "huddle.devices": {
-    "defaultMessage": "Audio settings",
-    "description": ""
-  },
   "huddle.devices.default": {
     "defaultMessage": "System default",
     "description": ""
@@ -21943,8 +21939,16 @@
     "defaultMessage": "Microphone",
     "description": ""
   },
+  "huddle.devices.mic_settings": {
+    "defaultMessage": "Choose microphone",
+    "description": ""
+  },
   "huddle.devices.speaker": {
     "defaultMessage": "Speaker",
+    "description": ""
+  },
+  "huddle.devices.speaker_settings": {
+    "defaultMessage": "Choose speaker",
     "description": ""
   },
   "huddle.in_huddle": {
