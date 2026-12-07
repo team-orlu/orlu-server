@@ -61,7 +61,7 @@ function ParticipantTile({participant, speaking}: {participant: HuddleParticipan
             data-testid={`huddleTile-${participant.user_id}`}
         >
             <Avatar
-                size='xl'
+                size='xxl'
                 url={imageURLForUser(participant.user_id, user?.last_picture_update)}
                 username={user?.username}
             />
