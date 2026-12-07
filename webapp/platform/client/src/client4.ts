@@ -2977,6 +2977,10 @@ export default class Client4 {
         return this.doFetch<HuddleWithParticipants[]>(`${this.getUserRoute('me')}/huddles`, {method: 'get'});
     };
 
+    getRecentHuddles = (teamId: string) => {
+        return this.doFetch<HuddleWithParticipants[]>(`${this.getUserRoute('me')}/teams/${encodeURIComponent(teamId)}/huddles`, {method: 'get'});
+    };
+
     publishHuddleTracks = (huddleId: string, body: HuddlePublishRequest) => {
         return this.doFetch<HuddleSDPResponse>(`${this.huddleRoute(huddleId)}/publish`, {method: 'post', body: JSON.stringify(body)});
     };

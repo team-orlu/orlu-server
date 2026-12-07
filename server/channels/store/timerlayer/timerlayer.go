@@ -7361,6 +7361,22 @@ func (s *TimerLayerHuddleStore) GetParticipants(rctx request.CTX, huddleID strin
 	return result, err
 }
 
+func (s *TimerLayerHuddleStore) GetRecentForUser(rctx request.CTX, userID string, teamID string, limit int) ([]*model.HuddleWithParticipants, error) {
+	start := time.Now()
+
+	result, err := s.HuddleStore.GetRecentForUser(rctx, userID, teamID, limit)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("HuddleStore.GetRecentForUser", success, elapsed)
+	}
+	return result, err
+}
+
 func (s *TimerLayerHuddleStore) GetStaleParticipants(rctx request.CTX, before int64, limit int) ([]*model.HuddleParticipant, error) {
 	start := time.Now()
 

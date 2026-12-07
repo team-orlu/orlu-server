@@ -309,6 +309,36 @@ func (_m *HuddleStore) GetEmptyActive(rctx request.CTX, before int64, limit int)
 	return r0, r1
 }
 
+// GetRecentForUser provides a mock function with given fields: rctx, userID, teamID, limit
+func (_m *HuddleStore) GetRecentForUser(rctx request.CTX, userID string, teamID string, limit int) ([]*model.HuddleWithParticipants, error) {
+	ret := _m.Called(rctx, userID, teamID, limit)
+
+	if len(ret) == 0 {
+		panic("no return value specified for GetRecentForUser")
+	}
+
+	var r0 []*model.HuddleWithParticipants
+	var r1 error
+	if rf, ok := ret.Get(0).(func(request.CTX, string, string, int) ([]*model.HuddleWithParticipants, error)); ok {
+		return rf(rctx, userID, teamID, limit)
+	}
+	if rf, ok := ret.Get(0).(func(request.CTX, string, string, int) []*model.HuddleWithParticipants); ok {
+		r0 = rf(rctx, userID, teamID, limit)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).([]*model.HuddleWithParticipants)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(request.CTX, string, string, int) error); ok {
+		r1 = rf(rctx, userID, teamID, limit)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // GetStaleParticipants provides a mock function with given fields: rctx, before, limit
 func (_m *HuddleStore) GetStaleParticipants(rctx request.CTX, before int64, limit int) ([]*model.HuddleParticipant, error) {
 	ret := _m.Called(rctx, before, limit)

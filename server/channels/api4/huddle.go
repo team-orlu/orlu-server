@@ -17,6 +17,7 @@ const huddleMaxBodySize = 256 * 1024
 func (api *API) InitHuddles() {
 	api.BaseRoutes.Channel.Handle("/huddle/join", api.APISessionRequired(huddleEnabled(joinHuddle))).Methods(http.MethodPost)
 	api.BaseRoutes.Users.Handle("/me/huddles", api.APISessionRequired(huddleEnabled(getMyHuddles))).Methods(http.MethodGet)
+	api.BaseRoutes.Users.Handle("/me/teams/{team_id:[A-Za-z0-9]+}/huddles", api.APISessionRequired(huddleEnabled(getRecentHuddles))).Methods(http.MethodGet)
 
 	root := api.BaseRoutes.APIRoot.PathPrefix("/huddles/{huddle_id:[A-Za-z0-9]+}").Subrouter()
 	h := func(f handlerFunc) http.Handler { return api.APISessionRequired(huddleEnabled(f)) }
@@ -87,6 +88,25 @@ func getMyHuddles(c *Context, w http.ResponseWriter, r *http.Request) {
 	}
 	if res == nil {
 		res = []*model.HuddleWithParticipants{}
+	}
+	writeHuddleResponse(c, w, res)
+}
+
+const recentHuddlesLimit = 50
+
+func getRecentHuddles(c *Context, w http.ResponseWriter, r *http.Request) {
+	if c.RequireTeamId(); c.Err != nil {
+		return
+	}
+	userID := c.AppContext.Session().UserId
+	if !c.App.SessionHasPermissionToTeam(*c.AppContext.Session(), c.Params.TeamId, model.PermissionViewTeam) {
+		c.SetPermissionError(model.PermissionViewTeam)
+		return
+	}
+	res, appErr := c.App.GetRecentHuddles(c.AppContext, userID, c.Params.TeamId, recentHuddlesLimit)
+	if appErr != nil {
+		c.Err = appErr
+		return
 	}
 	writeHuddleResponse(c, w, res)
 }

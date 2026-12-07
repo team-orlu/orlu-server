@@ -123,6 +123,7 @@ type HuddleStore interface {
 	Get(rctx request.CTX, id string) (*model.Huddle, error)
 	GetActiveForChannel(rctx request.CTX, channelID string) (*model.Huddle, error)
 	GetActiveForUserChannels(rctx request.CTX, userID string) ([]*model.HuddleWithParticipants, error)
+	GetRecentForUser(rctx request.CTX, userID, teamID string, limit int) ([]*model.HuddleWithParticipants, error)
 	SetPostId(rctx request.CTX, huddleID, postID string) error
 	End(rctx request.CTX, huddleID string, endAt int64) (bool, error)
 	Join(rctx request.CTX, p *model.HuddleParticipant) error

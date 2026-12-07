@@ -371,6 +371,18 @@ func (a *App) GetMyHuddles(rctx request.CTX, userID string) ([]*model.HuddleWith
 	return hs, nil
 }
 
+// GetRecentHuddles lists the newest huddles, ongoing and ended, the user can see in a team: only channels they belong to.
+func (a *App) GetRecentHuddles(rctx request.CTX, userID, teamID string, limit int) ([]*model.HuddleWithParticipants, *model.AppError) {
+	if appErr := a.huddlesEnabled("GetRecentHuddles"); appErr != nil {
+		return nil, appErr
+	}
+	hs, err := a.Srv().Store().Huddle().GetRecentForUser(rctx, userID, teamID, limit)
+	if err != nil {
+		return nil, huddleStoreError("GetRecentHuddles", err)
+	}
+	return hs, nil
+}
+
 // sweepHuddles removes participants whose heartbeat stopped, ending huddles that empty out.
 func (a *App) sweepHuddles(rctx request.CTX, now int64) {
 	if !*a.Config().ServiceSettings.EnableHuddles {

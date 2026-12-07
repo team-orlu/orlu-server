@@ -71,6 +71,44 @@ func TestHuddleStore(t *testing.T) {
 		require.Equal(t, stay, got[0].Participants[0].UserId)
 	})
 
+	t.Run("GetRecentForUser", func(t *testing.T) {
+		u, team := model.NewId(), model.NewId()
+		member := func(ch string) {
+			_, err := ss.GetMaster().Exec("INSERT INTO channelmembers(channelid,userid,roles,lastviewedat,msgcount,mentioncount,notifyprops,lastupdateat,msgcountroot,mentioncountroot,urgentmentioncount) VALUES($1,$2,'',0,0,0,'{}',0,0,0,0)", ch, u)
+			require.NoError(t, err)
+		}
+		begin := func(teamID string, at int64) *model.Huddle {
+			h, err := hs.Start(r, &model.Huddle{ChannelId: model.NewId(), TeamId: teamID, CreatorId: model.NewId(), CreateAt: at})
+			require.NoError(t, err)
+			return h
+		}
+		ended, ongoing, dm := begin(team, 10), begin(team, 20), begin("", 30)
+		otherTeam, notMine := begin(model.NewId(), 40), begin(team, 50)
+		for _, h := range []*model.Huddle{ended, ongoing, dm, otherTeam} {
+			member(h.ChannelId)
+		}
+		visitor := model.NewId()
+		require.NoError(t, join(ended, visitor, 1))
+		_, err := hs.Leave(r, ended.Id, visitor, 15)
+		require.NoError(t, err)
+		_, err = hs.End(r, ended.Id, 16)
+		require.NoError(t, err)
+
+		got, err := hs.GetRecentForUser(r, u, team, 10)
+		require.NoError(t, err)
+		ids := make([]string, 0, len(got))
+		for _, h := range got {
+			ids = append(ids, h.Huddle.Id)
+		}
+		require.Equal(t, []string{dm.Id, ongoing.Id, ended.Id}, ids, "newest first, only this team and DMs, only my channels: %v", notMine.Id)
+		require.Len(t, got[2].Participants, 1, "an ended huddle keeps the people who were in it")
+		require.Equal(t, visitor, got[2].Participants[0].UserId)
+
+		got, err = hs.GetRecentForUser(r, u, team, 1)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+	})
+
 	t.Run("GetStaleParticipants", func(t *testing.T) {
 		h := start(model.NewId())
 		stale, fresh, left := model.NewId(), model.NewId(), model.NewId()

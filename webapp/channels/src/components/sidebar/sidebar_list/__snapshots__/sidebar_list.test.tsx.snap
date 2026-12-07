@@ -6,6 +6,9 @@ exports[`SidebarList should match snapshot 1`] = `
     data-testid="GlobalThreadsLink"
   />
   <div
+    data-testid="CallsLink"
+  />
+  <div
     data-testid="DraftsLink"
   />
   <div

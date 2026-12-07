@@ -9113,6 +9113,27 @@ func (s *RetryLayerHuddleStore) GetParticipants(rctx request.CTX, huddleID strin
 
 }
 
+func (s *RetryLayerHuddleStore) GetRecentForUser(rctx request.CTX, userID string, teamID string, limit int) ([]*model.HuddleWithParticipants, error) {
+
+	tries := 0
+	for {
+		result, err := s.HuddleStore.GetRecentForUser(rctx, userID, teamID, limit)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
 func (s *RetryLayerHuddleStore) GetStaleParticipants(rctx request.CTX, before int64, limit int) ([]*model.HuddleParticipant, error) {
 
 	tries := 0

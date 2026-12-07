@@ -29,6 +29,13 @@ const Drafts = makeAsyncComponent('Drafts', lazy(() => import('components/drafts
         </div>
     ),
 );
+const CallsPage = makeAsyncComponent('CallsPage', lazy(() => import('components/huddle/calls_page')),
+    (
+        <div className='app__content'>
+            <LoadingScreen/>
+        </div>
+    ),
+);
 const PermalinkView = makeAsyncComponent('PermalinkView', lazy(() => import('components/permalink_view')));
 
 type Props = PropsFromRedux & OwnProps;
@@ -97,6 +104,10 @@ export default class CenterChannel extends React.PureComponent<Props, State> {
                                 component={GlobalThreads}
                             />
                         ) : null}
+                        <Route
+                            path={`/:team(${TEAM_NAME_PATH_PATTERN})/calls`}
+                            component={CallsPage}
+                        />
                         <Route
                             path={`/:team(${TEAM_NAME_PATH_PATTERN})/drafts`}
                             component={Drafts}

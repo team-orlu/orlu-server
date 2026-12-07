@@ -76,6 +76,23 @@ func (s *SqlHuddleStore) GetActiveForUserChannels(r request.CTX, userID string) 
 	if err != nil {
 		return nil, err
 	}
+	return s.withParticipants(r, hs, true)
+}
+
+// GetRecentForUser returns the newest huddles, ongoing and ended, in the user's channels of a team and its direct and
+// group messages, each with everyone who took part.
+func (s *SqlHuddleStore) GetRecentForUser(r request.CTX, userID, teamID string, limit int) ([]*model.HuddleWithParticipants, error) {
+	var hs []*model.Huddle
+	err := s.GetMaster().DB().SelectContext(r.Context(), &hs,
+		"SELECT h.id,h.channelid,h.teamid,h.creatorid,h.postid,h.createat,h.endat FROM huddles h JOIN channelmembers cm ON cm.channelid=h.channelid AND cm.userid=$1 WHERE h.teamid IN ($2,'') ORDER BY h.createat DESC, h.id DESC LIMIT $3", userID, teamID, limit)
+	if err != nil {
+		return nil, err
+	}
+	return s.withParticipants(r, hs, false)
+}
+
+// withParticipants attaches each huddle's participants: only those still in it when activeOnly, otherwise every visit.
+func (s *SqlHuddleStore) withParticipants(r request.CTX, hs []*model.Huddle, activeOnly bool) ([]*model.HuddleWithParticipants, error) {
 	out := make([]*model.HuddleWithParticipants, 0, len(hs))
 	byID := make(map[string]*model.HuddleWithParticipants, len(hs))
 	ids := make([]string, 0, len(hs))
@@ -88,9 +105,12 @@ func (s *SqlHuddleStore) GetActiveForUserChannels(r request.CTX, userID string) 
 	if len(ids) == 0 {
 		return out, nil
 	}
+	query := "SELECT " + participantField + " FROM huddleparticipants WHERE huddleid=ANY($1)"
+	if activeOnly {
+		query += " AND leaveat=0"
+	}
 	var ps []*model.HuddleParticipant
-	if err := s.GetMaster().DB().SelectContext(r.Context(), &ps,
-		"SELECT "+participantField+" FROM huddleparticipants WHERE huddleid=ANY($1) AND leaveat=0 ORDER BY joinat, userid", pq.Array(ids)); err != nil {
+	if err := s.GetMaster().DB().SelectContext(r.Context(), &ps, query+" ORDER BY joinat, userid", pq.Array(ids)); err != nil {
 		return nil, err
 	}
 	for _, p := range ps {

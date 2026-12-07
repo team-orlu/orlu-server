@@ -21903,6 +21903,34 @@
     "defaultMessage": "Huddle",
     "description": ""
   },
+  "huddle.calls.duration": {
+    "defaultMessage": "{minutes} min",
+    "description": ""
+  },
+  "huddle.calls.empty": {
+    "defaultMessage": "No calls yet. Start one from the headphones button in a channel header.",
+    "description": ""
+  },
+  "huddle.calls.failed": {
+    "defaultMessage": "Couldn't load calls.",
+    "description": ""
+  },
+  "huddle.calls.live": {
+    "defaultMessage": "Live",
+    "description": ""
+  },
+  "huddle.calls.ongoing": {
+    "defaultMessage": "Happening now",
+    "description": ""
+  },
+  "huddle.calls.recent": {
+    "defaultMessage": "Recent",
+    "description": ""
+  },
+  "huddle.calls.subtitle": {
+    "defaultMessage": "Calls in your channels and direct messages",
+    "description": ""
+  },
   "huddle.devices": {
     "defaultMessage": "Audio settings",
     "description": ""
@@ -22049,6 +22077,10 @@
   },
   "huddle.screen_share_failed": {
     "defaultMessage": "Couldn't share your screen.",
+    "description": ""
+  },
+  "huddle.sidebar_link": {
+    "defaultMessage": "Calls",
     "description": ""
   },
   "huddle.start": {
