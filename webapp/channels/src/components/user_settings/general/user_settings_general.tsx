@@ -177,8 +177,7 @@ export type Props = {
 
 type State = {
     username: string;
-    firstName: string;
-    lastName: string;
+    fullName: string;
     nickname: string;
     position: string;
     originalEmail: string;
@@ -279,16 +278,16 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
 
     submitName = () => {
         const user = Object.assign({}, this.props.user);
-        const firstName = this.state.firstName.trim();
-        const lastName = this.state.lastName.trim();
+        const fullName = this.state.fullName.trim();
 
-        if (user.first_name === firstName && user.last_name === lastName) {
+        // The whole name lives in first_name; last_name is cleared so it is not shown twice.
+        if (user.first_name === fullName && user.last_name === '') {
             this.updateSection('');
             return;
         }
 
-        user.first_name = firstName;
-        user.last_name = lastName;
+        user.first_name = fullName;
+        user.last_name = '';
 
         this.submitUser(user, false);
     };
@@ -481,12 +480,8 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         this.setState({username: e.target.value});
     };
 
-    updateFirstName = (e: React.ChangeEvent<HTMLInputElement>) => {
-        this.setState({firstName: e.target.value});
-    };
-
-    updateLastName = (e: React.ChangeEvent<HTMLInputElement>) => {
-        this.setState({lastName: e.target.value});
+    updateFullName = (e: React.ChangeEvent<HTMLInputElement>) => {
+        this.setState({fullName: e.target.value});
     };
 
     updateNickname = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -558,8 +553,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
         const user = props.user;
         return {
             username: user.username,
-            firstName: user.first_name,
-            lastName: user.last_name,
+            fullName: [user.first_name, user.last_name].filter(Boolean).join(' '),
             nickname: user.nickname,
             position: user.position,
             originalEmail: user.email,
@@ -974,8 +968,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
             let extraInfo;
             let submit = null;
             const lockNameFields = this.isFieldLockedByAdmin('name');
-            const firstNameLocked = lockNameFields && user.first_name !== '';
-            const lastNameLocked = lockNameFields && user.last_name !== '';
+            const nameLocked = lockNameFields && Boolean(user.first_name || user.last_name);
             if (
                 (this.props.user.auth_service === Constants.LDAP_SERVICE &&
                     (this.props.ldapFirstNameAttributeSet || this.props.ldapLastNameAttributeSet)) ||
@@ -991,64 +984,31 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                         />
                     </span>
                 );
-            } else if (firstNameLocked && lastNameLocked) {
+            } else if (nameLocked) {
                 extraInfo = this.createFieldManagedByAdminMessage();
             } else {
                 inputs.push(
                     <div
-                        key='firstNameSetting'
+                        key='fullNameSetting'
                         className='form-group'
                     >
                         <label
                             className='col-sm-5 control-label'
-                            htmlFor='firstName'
+                            htmlFor='fullName'
                         >
-                            <FormattedMessage
-                                id='user.settings.general.firstName'
-                                defaultMessage='First Name'
-                            />
+                            {formatMessage(holders.fullName)}
                         </label>
                         <div className='col-sm-7'>
                             <Input
-                                id='firstName'
-                                name='firstName'
+                                id='fullName'
+                                name='fullName'
                                 autoFocus={true}
                                 type='text'
-                                onChange={this.updateFirstName}
-                                disabled={firstNameLocked}
+                                onChange={this.updateFullName}
                                 maxLength={Constants.MAX_FIRSTNAME_LENGTH}
-                                value={this.state.firstName}
+                                value={this.state.fullName}
                                 onFocus={Utils.moveCursorToEnd}
-                                aria-label={formatMessage({id: 'user.settings.general.firstName', defaultMessage: 'First Name'})}
-                            />
-                        </div>
-                    </div>,
-                );
-
-                inputs.push(
-                    <div
-                        key='lastNameSetting'
-                        className='form-group'
-                    >
-                        <label
-                            className='col-sm-5 control-label'
-                            htmlFor='lastName'
-                        >
-                            <FormattedMessage
-                                id='user.settings.general.lastName'
-                                defaultMessage='Last Name'
-                            />
-                        </label>
-                        <div className='col-sm-7'>
-                            <Input
-                                id='lastName'
-                                name='lastName'
-                                type='text'
-                                onChange={this.updateLastName}
-                                disabled={lastNameLocked}
-                                maxLength={Constants.MAX_LASTNAME_LENGTH}
-                                value={this.state.lastName}
-                                aria-label={formatMessage({id: 'user.settings.general.lastName', defaultMessage: 'Last Name'})}
+                                aria-label={formatMessage(holders.fullName)}
                             />
                         </div>
                     </div>,
@@ -1072,8 +1032,7 @@ export class UserSettingsGeneralTab extends PureComponent<Props, State> {
                     </a>
                 );
 
-                // Each empty name may be filled once even when the other name is already locked.
-                extraInfo = firstNameLocked || lastNameLocked ? this.createFieldManagedByAdminMessage() : (
+                extraInfo = (
                     <span>
                         <FormattedMessage
                             id='user.settings.general.notificationsExtra'

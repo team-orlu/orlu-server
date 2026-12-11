@@ -29911,10 +29911,6 @@
     "defaultMessage": "This field has too many options to be edited here.",
     "description": "Note shown for a user attribute in Settings > Profile when the attribute has too many options to be edited in the profile settings."
   },
-  "user.settings.general.firstName": {
-    "defaultMessage": "First Name",
-    "description": "Input field label in Profile Settings for the user's first (given) name."
-  },
   "user.settings.general.fullName": {
     "defaultMessage": "Full Name",
     "description": "Row title in Profile Settings for the combined first and last name setting."
@@ -29934,10 +29930,6 @@
   "user.settings.general.incorrectPassword": {
     "defaultMessage": "Your password is incorrect.",
     "description": "Error message in Profile Settings when the entered current password is wrong."
-  },
-  "user.settings.general.lastName": {
-    "defaultMessage": "Last Name",
-    "description": "Input field label in Profile Settings for the user's last (family) name."
   },
   "user.settings.general.loginGitlab": {
     "defaultMessage": "Login done through GitLab ({email})",

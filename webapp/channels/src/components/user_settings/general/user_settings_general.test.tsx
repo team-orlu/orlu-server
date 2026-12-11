@@ -93,6 +93,27 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
         },
     };
 
+    test('should merge first and last name into one full name field and save it as first_name', async () => {
+        const updateMe = jest.fn().mockResolvedValue({data: true});
+        const props = {...requiredProps, actions: {...requiredProps.actions, updateMe}};
+
+        renderWithContext(
+            <UserSettingsGeneral
+                {...props}
+                activeSection='name'
+            />,
+        );
+
+        const input = screen.getByLabelText('Full Name');
+        expect(input).toHaveValue('first_name last_name');
+
+        await userEvent.clear(input);
+        await userEvent.type(input, '홍길동');
+        await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+
+        expect(updateMe).toHaveBeenCalledWith(expect.objectContaining({first_name: '홍길동', last_name: ''}));
+    });
+
     test('submitUser() should have called updateMe', async () => {
         const updateMe = jest.fn().mockResolvedValue({data: true});
         const props = {...requiredProps, actions: {...requiredProps.actions, updateMe}};
@@ -275,17 +296,16 @@ describe('components/user_settings/general/UserSettingsGeneral', () => {
             expect(screen.queryByLabelText('Position')).not.toBeInTheDocument();
         });
 
-        test('should allow an empty last name to be filled once', () => {
+        test('should allow an empty full name to be filled once', () => {
             renderWithContext(
                 <UserSettingsGeneral
                     {...lockedProps}
-                    user={{...user, first_name: 'First', last_name: ''}}
+                    user={{...user, first_name: '', last_name: ''}}
                     activeSection='name'
                 />,
             );
 
-            expect(screen.getByLabelText('First Name')).toBeDisabled();
-            expect(screen.getByLabelText('Last Name')).toBeEnabled();
+            expect(screen.getByLabelText('Full Name')).toBeEnabled();
         });
 
         test('should keep the current picture visible without edit actions when all fields are locked', () => {
