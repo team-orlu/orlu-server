@@ -24,7 +24,52 @@ import (
 
 const (
 	LicenseEnv = "ORLU_LICENSE"
+	// BuiltinLicenseEnv 가 "true"면 업로드된 라이선스가 없을 때 내장 라이선스를 쓴다.
+	// 테스트는 기본으로 무라이선스를 가정하므로 배포 이미지에서만 켠다.
+	BuiltinLicenseEnv = "ORLU_BUILTIN_LICENSE"
 )
+
+// builtinLicense 는 오픈 소스(Team Edition) 코드에 구현이 있는 유료 기능만 연다.
+// LDAP, SAML, 클러스터처럼 구현이 엔터프라이즈 빌드에만 있는 기능은 끈 채로 둔다:
+// 켜면 화면만 열리고 서버는 동작하지 않거나, sourceavailable 코드가 활성화된다.
+func builtinLicense() *model.License {
+	off, on := false, true
+	users := 1_000_000
+	return &model.License{
+		Id:           "orlubuiltinlicense000000000",
+		IssuedAt:     0,
+		StartsAt:     0,
+		ExpiresAt:    4102444800000, // 2100-01-01
+		SkuName:      "Orlu",
+		SkuShortName: model.LicenseShortSkuEnterpriseAdvanced,
+		Customer:     &model.Customer{Name: "Orlu", Company: "BeginBuddy"},
+		Features: &model.Features{
+			Users:                     &users,
+			FutureFeatures:            &off,
+			MFA:                       &on,
+			Announcement:              &on,
+			ThemeManagement:           &on,
+			EmailNotificationContents: &on,
+			CustomPermissionsSchemes:  &on,
+			CustomTermsOfService:      &on,
+			GuestAccounts:             &on,
+			GuestAccountsPermissions:  &on,
+			IDLoadedPushNotifications: &on,
+			LockTeammateNameDisplay:   &on,
+			AdvancedLogging:           &on,
+			SharedChannels:            &on,
+			RemoteClusterService:      &on,
+		},
+	}
+}
+
+// fallbackLicense 는 업로드된 라이선스가 없을 때 쓸 라이선스다(없으면 nil).
+func fallbackLicense() *model.License {
+	if os.Getenv(BuiltinLicenseEnv) == "true" {
+		return builtinLicense()
+	}
+	return nil
+}
 
 // JWTClaims custom JWT claims with the needed information for the
 // renewal process
@@ -123,6 +168,9 @@ func (ps *PlatformService) LoadLicense() {
 			}
 
 			ps.SetLicense(ps.LicenseManager().NewOrluEntryLicense(ps.telemetryId))
+		} else if builtin := fallbackLicense(); builtin != nil {
+			ps.logger.Info("No license uploaded, using the built-in Orlu license.")
+			ps.SetLicense(builtin)
 		} else {
 			ps.logger.Warn("License key required to unlock enterprise features.", mlog.Err(nErr))
 			ps.SetLicense(nil)
@@ -331,7 +379,7 @@ func (ps *PlatformService) RemoveLicense() *model.AppError {
 		return model.NewAppError("RemoveLicense", "app.system.save.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
 	}
 
-	ps.SetLicense(nil)
+	ps.SetLicense(fallbackLicense())
 	if err := ps.ReloadConfig(); err != nil {
 		ps.logger.Warn("Failed to reload config after removing license", mlog.Err(err))
 	}

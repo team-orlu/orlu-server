@@ -29,6 +29,24 @@ func TestLoadLicense(t *testing.T) {
 	require.Nil(t, th.Service.License(), "shouldn't have a valid license")
 }
 
+func TestLoadBuiltinLicense(t *testing.T) {
+	// t.Setenv는 병렬 테스트에서 쓸 수 없어 mainHelper.Parallel을 부르지 않는다.
+	t.Setenv(BuiltinLicenseEnv, "true")
+	th := Setup(t)
+
+	th.Service.LoadLicense()
+	license := th.Service.License()
+	require.NotNil(t, license)
+	require.True(t, model.MinimumEnterpriseAdvancedLicense(license))
+	require.True(t, *license.Features.CustomTermsOfService)
+	require.False(t, *license.Features.LDAP, "LDAP has no implementation in this build")
+	require.False(t, *license.Features.Cloud)
+	require.Equal(t, "true", th.Service.ClientLicense()["IsLicensed"])
+
+	require.Nil(t, th.Service.RemoveLicense())
+	require.NotNil(t, th.Service.License(), "removing falls back to the built-in license")
+}
+
 func TestLoadLicenseStoreFailure(t *testing.T) {
 	licenseID := model.NewId()
 

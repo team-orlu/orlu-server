@@ -635,6 +635,7 @@ const AdminDefinition: AdminDefinitionType = {
                     it.not(it.minLicenseTier(LicenseSkus.EnterpriseAdvanced)),
                     it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
                     it.configIsFalse('FeatureFlags', 'SessionAttributes'),
+                    it.not(it.enterpriseReady), // 서버 구현이 엔터프라이즈 빌드에만 있다
                 ),
                 isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
                 schema: {
@@ -647,6 +648,7 @@ const AdminDefinition: AdminDefinitionType = {
                 url: 'system_attributes/attribute_based_access_control',
                 title: defineMessage({id: 'admin.sidebar.attributeBasedAccessControl', defaultMessage: 'Attribute-Based Access'}),
                 isHidden: it.any(
+                    it.not(it.enterpriseReady), // 서버 구현이 엔터프라이즈 빌드에만 있다
                     it.not(it.minLicenseTier(LicenseSkus.EnterpriseAdvanced)),
                     it.not(it.userHasReadPermissionOnResource(RESOURCE_KEYS.USER_MANAGEMENT.SYSTEM_ROLES)),
                 ),
@@ -2192,6 +2194,7 @@ const AdminDefinition: AdminDefinitionType = {
                         {
                             key: 'MobileSecuritySettings.Intune',
                             title: 'Microsoft Intune',
+                            isHidden: it.not(it.enterpriseReady), // 서버 구현이 엔터프라이즈 빌드에만 있다
                             description: defineMessage({id: 'admin.mobileSecurity.sections.intune.description', defaultMessage: 'Configure Microsoft Intune Mobile Application Management (MAM) for App Protection Policies.'}),
                             license_sku: LicenseSkus.EnterpriseAdvanced,
                             component: LicensedSectionContainer,
@@ -2664,6 +2667,7 @@ const AdminDefinition: AdminDefinitionType = {
                             component: AutoTranslation,
                             isHidden: it.any(
                                 it.configIsFalse('FeatureFlags', 'AutoTranslation'),
+                                it.not(it.enterpriseReady), // 서버 구현이 엔터프라이즈 빌드에만 있다
                                 it.not(it.minLicenseTier(LicenseSkus.EnterpriseAdvanced)),
                             ),
                         },

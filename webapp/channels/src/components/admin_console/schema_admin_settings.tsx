@@ -367,14 +367,14 @@ export class SchemaAdminSettings extends React.PureComponent<SchemaAdminSettings
 
     isHidden = (setting: AdminDefinitionSetting) => {
         if (typeof setting.isHidden === 'function') {
-            return setting.isHidden(this.props.config, this.state, this.props.license);
+            return setting.isHidden(this.props.config, this.state, this.props.license, this.props.enterpriseReady);
         }
         return Boolean(setting.isHidden);
     };
 
     isSectionHidden = (section: AdminDefinitionConfigSchemaSection) => {
         if (typeof section.isHidden === 'function') {
-            return section.isHidden(this.props.config, this.state, this.props.license);
+            return section.isHidden(this.props.config, this.state, this.props.license, this.props.enterpriseReady);
         }
         return Boolean(section.isHidden);
     };
