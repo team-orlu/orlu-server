@@ -52,10 +52,10 @@ func TestDoOrluPluginRequestSigns(t *testing.T) {
 		assert.Equal(t, body, gotBody)
 		assert.Equal(t, http.MethodPost, got.Method)
 		assert.Equal(t, "com.example.test", got.Header.Get("X-Orlu-Plugin-Id"))
-		ts, err := strconv.ParseInt(got.Header.Get("X-Orlu-Request-Timestamp"), 10, 64)
+		timestamp, err := strconv.ParseInt(got.Header.Get("X-Orlu-Request-Timestamp"), 10, 64)
 		require.NoError(t, err)
-		assert.InDelta(t, time.Now().Unix(), ts, 5)
-		assert.Equal(t, model.SignOrluPluginRequest("s3cret", ts, body), got.Header.Get("X-Orlu-Signature"))
+		assert.InDelta(t, time.Now().Unix(), timestamp, 5)
+		assert.Equal(t, model.SignOrluPluginRequest("s3cret", timestamp, body), got.Header.Get("X-Orlu-Signature"))
 	})
 
 	t.Run("unsigned", func(t *testing.T) {
@@ -142,10 +142,16 @@ func TestFetchOrluPluginManifestRejects(t *testing.T) {
 	})
 
 	t.Run("response over 64KB", func(t *testing.T) {
-		response = `{"id":"` + strings.Repeat("a", 64*1024) + `"}`
+		// Otherwise valid JSON, padded past the limit: only the size check can reject it.
+		padded := *validManifest
+		padded.Description = strings.Repeat("a", 64*1024)
+		paddedJSON, err := json.Marshal(&padded)
+		require.NoError(t, err)
+		response = string(paddedJSON)
 		_, appErr := th.App.fetchOrluPluginManifest(th.Context, ts.URL)
 		require.NotNil(t, appErr)
 		assert.Equal(t, http.StatusBadRequest, appErr.StatusCode)
+		assert.Contains(t, appErr.DetailedError, "larger than 64KB")
 	})
 
 	t.Run("not json", func(t *testing.T) {
