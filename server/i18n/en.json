@@ -9866,6 +9866,11 @@
     "description": "API error when writing changes to a registered OAuth application fails; 'app' means OAuth application."
   },
   {
+    "id": "app.orlu_plugin.enable.not_disabled.app_error",
+    "translation": "Only a plugin that is turned off can be turned on.",
+    "description": "API error when an admin tries to turn on a plugin whose status is not disabled (it is already on, failing to connect, or unresponsive)."
+  },
+  {
     "id": "app.orlu_plugin.fetch_manifest.app_error",
     "translation": "Could not fetch a valid plugin manifest from the given URL.",
     "description": "API error when the plugin manifest URL is unreachable, not https, too large, not JSON, or the response is not a valid manifest."

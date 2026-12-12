@@ -35,7 +35,7 @@ func (b *cancelOnCloseBody) Close() error {
 }
 
 // doOrluPluginRequest POSTs body to url. The caller closes resp.Body.
-// With sign=true it adds the plugin id, timestamp and HMAC signature headers.
+// With sign=true it adds the plugin record id, timestamp and HMAC signature headers.
 func (a *App) doOrluPluginRequest(rctx request.CTX, p *model.OrluPlugin, url string, body []byte, sign bool) (*http.Response, error) {
 	ctx, cancel := context.WithTimeout(a.Srv().Platform().GoContext(), time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second)
 
@@ -49,7 +49,7 @@ func (a *App) doOrluPluginRequest(rctx request.CTX, p *model.OrluPlugin, url str
 
 	if sign {
 		ts := time.Now().Unix()
-		req.Header.Set("X-Orlu-Plugin-Id", p.ManifestId)
+		req.Header.Set("X-Orlu-Plugin-Id", p.Id)
 		req.Header.Set("X-Orlu-Request-Timestamp", strconv.FormatInt(ts, 10))
 		req.Header.Set("X-Orlu-Signature", model.SignOrluPluginRequest(p.Secret, ts, body))
 	}

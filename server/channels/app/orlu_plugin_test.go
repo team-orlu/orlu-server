@@ -273,6 +273,41 @@ func TestDisableEnableOrluPlugin(t *testing.T) {
 	bot, appErr = th.App.GetBot(th.Context, p.BotUserId, false)
 	require.Nil(t, appErr)
 	assert.Zero(t, bot.DeleteAt)
+	_, appErr = th.App.GetSession(tp.lastInstall().BotAccessToken)
+	assert.Nil(t, appErr, "the plugin's token works again after enable")
+
+	_, appErr = th.App.EnableOrluPlugin(th.Context, p.Id)
+	require.NotNil(t, appErr, "only a disabled plugin can be enabled")
+	assert.Equal(t, http.StatusBadRequest, appErr.StatusCode)
+}
+
+func TestDisableEnableOrluPluginNeverConnected(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t)
+	team := th.CreateTeam(t)
+
+	tp := newOrluTestPlugin(t, orluTestPluginID())
+	tp.installStatus = http.StatusInternalServerError
+	p, appErr := th.App.InstallOrluPlugin(th.Context, tp.manifestURL(), []string{team.Id}, model.NewId())
+	require.Nil(t, appErr)
+	require.Equal(t, model.OrluPluginStatusConnectFailed, p.Status)
+	_, appErr = th.App.GetSession(tp.lastInstall().BotAccessToken)
+	assert.NotNil(t, appErr, "the token from a failed install call is revoked")
+
+	_, appErr = th.App.DisableOrluPlugin(th.Context, p.Id)
+	require.Nil(t, appErr)
+
+	p, appErr = th.App.EnableOrluPlugin(th.Context, p.Id)
+	require.Nil(t, appErr)
+	assert.Equal(t, model.OrluPluginStatusConnectFailed, p.Status, "enable must not skip the install callback")
+	bot, appErr := th.App.GetBot(th.Context, p.BotUserId, false)
+	require.Nil(t, appErr)
+	assert.Zero(t, bot.DeleteAt)
+
+	tp.set(func(tp *orluTestPlugin) { tp.installStatus = http.StatusOK })
+	p, appErr = th.App.ReconnectOrluPlugin(th.Context, p.Id)
+	require.Nil(t, appErr)
+	assert.Equal(t, model.OrluPluginStatusEnabled, p.Status)
 }
 
 func TestDeleteOrluPlugin(t *testing.T) {
@@ -344,6 +379,23 @@ func TestRefreshOrluPlugin(t *testing.T) {
 		stored, appErr = th.App.GetOrluPlugin(th.Context, p.Id)
 		require.Nil(t, appErr)
 		assert.Contains(t, stored.Manifest.Events, model.OrluPluginEventPostCreated)
+	})
+
+	t.Run("root url changed", func(t *testing.T) {
+		newRoot := tp.server.URL + "/v2"
+		tp.set(func(tp *orluTestPlugin) { tp.manifest.RootURL = newRoot })
+
+		_, m, appErr := th.App.RefreshOrluPlugin(th.Context, p.Id, false)
+		require.NotNil(t, appErr)
+		assert.Equal(t, "app.orlu_plugin.refresh.needs_approval", appErr.Id)
+		assert.Equal(t, newRoot, m.RootURL)
+		stored, appErr := th.App.GetOrluPlugin(th.Context, p.Id)
+		require.Nil(t, appErr)
+		assert.Equal(t, tp.server.URL, stored.Manifest.RootURL, "requests keep going to the approved root until approval")
+
+		got, _, appErr := th.App.RefreshOrluPlugin(th.Context, p.Id, true)
+		require.Nil(t, appErr)
+		assert.Equal(t, newRoot, got.Manifest.RootURL)
 	})
 
 	t.Run("manifest id changed", func(t *testing.T) {

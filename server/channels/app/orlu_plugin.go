@@ -214,7 +214,8 @@ func (a *App) InstallOrluPlugin(rctx request.CTX, manifestURL string, teamIDs []
 }
 
 // connectOrluPlugin replaces the bot's access tokens with a new one, sends it to the plugin's install
-// endpoint and saves the outcome as enabled or connect_failed.
+// endpoint and saves the outcome as enabled or connect_failed. The token is kept only when the plugin
+// accepts it, so a bot with a token is a plugin that has connected (EnableOrluPlugin relies on this).
 func (a *App) connectOrluPlugin(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, *model.AppError) {
 	if appErr := a.revokeOrluPluginBotTokens(rctx, p.BotUserId); appErr != nil {
 		return nil, appErr
@@ -249,6 +250,11 @@ func (a *App) connectOrluPlugin(rctx request.CTX, p *model.OrluPlugin) (*model.O
 	if resp != nil {
 		_ = resp.Body.Close()
 	}
+	if p.Status != model.OrluPluginStatusEnabled {
+		if appErr := a.revokeOrluPluginBotTokens(rctx, p.BotUserId); appErr != nil {
+			return nil, appErr
+		}
+	}
 
 	return a.updateOrluPlugin(rctx, p)
 }
@@ -274,15 +280,27 @@ func (a *App) ReconnectOrluPlugin(rctx request.CTX, id string) (*model.OrluPlugi
 	return a.connectOrluPlugin(rctx, p)
 }
 
+// EnableOrluPlugin reactivates a disabled plugin's bot. A plugin that never completed its install call
+// (its bot has no token, see connectOrluPlugin) comes back as connect_failed and needs a reconnect.
 func (a *App) EnableOrluPlugin(rctx request.CTX, id string) (*model.OrluPlugin, *model.AppError) {
 	p, appErr := a.GetOrluPlugin(rctx, id)
 	if appErr != nil {
 		return nil, appErr
 	}
+	if p.Status != model.OrluPluginStatusDisabled {
+		return nil, model.NewAppError("EnableOrluPlugin", "app.orlu_plugin.enable.not_disabled.app_error", nil, "status="+p.Status, http.StatusBadRequest)
+	}
 	if _, appErr := a.UpdateBotActive(rctx, p.BotUserId, true); appErr != nil {
 		return nil, appErr
 	}
+	tokens, err := a.Srv().Store().UserAccessToken().GetByUser(p.BotUserId, 0, 1)
+	if err != nil {
+		return nil, model.NewAppError("EnableOrluPlugin", "app.user_access_token.get_by_user.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
+	}
 	p.Status = model.OrluPluginStatusEnabled
+	if len(tokens) == 0 {
+		p.Status = model.OrluPluginStatusConnectFailed
+	}
 	p.FailingSince = 0
 	return a.updateOrluPlugin(rctx, p)
 }
@@ -339,7 +357,8 @@ func (a *App) DeleteOrluPlugin(rctx request.CTX, id string) *model.AppError {
 }
 
 // RefreshOrluPlugin fetches the manifest again from the URL it was installed from. If the new manifest asks for
-// more permissions or events and approved is false, nothing changes and the new manifest comes back with a 409.
+// more permissions or events, or moves root_url, and approved is false, nothing changes and the new manifest
+// comes back with a 409.
 func (a *App) RefreshOrluPlugin(rctx request.CTX, id string, approved bool) (*model.OrluPlugin, *model.OrluPluginManifest, *model.AppError) {
 	p, appErr := a.GetOrluPlugin(rctx, id)
 	if appErr != nil {
@@ -355,7 +374,8 @@ func (a *App) RefreshOrluPlugin(rctx request.CTX, id string, approved bool) (*mo
 	if appErr := a.checkOrluPluginTriggers(rctx, m, p.Id); appErr != nil {
 		return nil, nil, appErr
 	}
-	if p.Manifest.ExpandsAccess(m) && !approved {
+	// A new root_url receives the signed requests and the bot's next token, so it needs approval too.
+	if (p.Manifest.ExpandsAccess(m) || m.RootURL != p.Manifest.RootURL) && !approved {
 		return nil, m, model.NewAppError("RefreshOrluPlugin", "app.orlu_plugin.refresh.needs_approval", nil, "", http.StatusConflict)
 	}
 

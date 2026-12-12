@@ -41,7 +41,7 @@ func TestDoOrluPluginRequestSigns(t *testing.T) {
 	}))
 	defer ts.Close()
 
-	p := &model.OrluPlugin{ManifestId: "com.example.test", Secret: "s3cret"}
+	p := &model.OrluPlugin{Id: model.NewId(), ManifestId: "com.example.test", Secret: "s3cret"}
 	body := []byte(`{"hello":"world"}`)
 
 	t.Run("signed", func(t *testing.T) {
@@ -51,7 +51,7 @@ func TestDoOrluPluginRequestSigns(t *testing.T) {
 
 		assert.Equal(t, body, gotBody)
 		assert.Equal(t, http.MethodPost, got.Method)
-		assert.Equal(t, "com.example.test", got.Header.Get("X-Orlu-Plugin-Id"))
+		assert.Equal(t, p.Id, got.Header.Get("X-Orlu-Plugin-Id"), "spec 5.4: the plugin record id, not the manifest id")
 		timestamp, err := strconv.ParseInt(got.Header.Get("X-Orlu-Request-Timestamp"), 10, 64)
 		require.NoError(t, err)
 		assert.InDelta(t, time.Now().Unix(), timestamp, 5)
