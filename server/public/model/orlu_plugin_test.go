@@ -7,6 +7,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -67,6 +68,13 @@ func TestOrluPluginManifestIsValid(t *testing.T) {
 		{"empty setting key", func(m *OrluPluginManifest) { m.Settings[0].Key = "" }, false, true},
 		{"select without options", func(m *OrluPluginManifest) { m.Settings[0].Type = "select" }, false, true},
 		{"no settings is fine", func(m *OrluPluginManifest) { m.Settings = nil }, false, false},
+		{"icon url https", func(m *OrluPluginManifest) { m.IconURL = "https://example.com/icon.png" }, false, false},
+		{"icon url http", func(m *OrluPluginManifest) { m.IconURL = "http://example.com/icon.png" }, false, false},
+		{"icon url javascript", func(m *OrluPluginManifest) { m.IconURL = "javascript:alert(1)" }, false, true},
+		{"icon url relative", func(m *OrluPluginManifest) { m.IconURL = "/icon.png" }, false, true},
+		{"homepage url https", func(m *OrluPluginManifest) { m.HomepageURL = "https://example.com" }, false, false},
+		{"homepage url data", func(m *OrluPluginManifest) { m.HomepageURL = "data:text/html,<b>x</b>" }, false, true},
+		{"homepage url no host", func(m *OrluPluginManifest) { m.HomepageURL = "https://" }, false, true},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -126,6 +134,12 @@ func TestOrluPluginSanitize(t *testing.T) {
 	p := &OrluPlugin{Id: NewId(), Secret: "s3cret"}
 	p.Sanitize()
 	assert.Empty(t, p.Secret)
+}
+
+func TestOrluPluginSecretNotInJSON(t *testing.T) {
+	data, err := json.Marshal(&OrluPlugin{Id: NewId(), Secret: "s3cret"})
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "s3cret")
 }
 
 func TestSignOrluPluginRequest(t *testing.T) {

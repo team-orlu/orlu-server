@@ -16257,6 +16257,11 @@
     "description": "API validation error when a plugin manifest's id is not in reverse-domain form."
   },
   {
+    "id": "model.orlu_plugin.is_valid.link_url.app_error",
+    "translation": "Invalid plugin icon_url or homepage_url. It must be empty or an absolute http or https URL.",
+    "description": "API validation error when a plugin manifest's icon_url or homepage_url is not empty and not an absolute http/https URL (e.g. a javascript: or data: link)."
+  },
+  {
     "id": "model.orlu_plugin.is_valid.name.app_error",
     "translation": "Plugin name is required.",
     "description": "API validation error when a plugin manifest has an empty name."

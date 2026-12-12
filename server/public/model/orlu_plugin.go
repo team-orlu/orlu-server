@@ -118,6 +118,16 @@ func (m *OrluPluginManifest) IsValid(allowHTTP bool) *AppError {
 		return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.root_url_format.app_error", nil, "root_url="+m.RootURL, http.StatusBadRequest)
 	}
 
+	// Shown as links in the console, so only plain web URLs are allowed.
+	for _, link := range []string{m.IconURL, m.HomepageURL} {
+		if link == "" {
+			continue
+		}
+		if lu, err := url.Parse(link); err != nil || lu.Host == "" || (lu.Scheme != "https" && lu.Scheme != "http") {
+			return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.link_url.app_error", nil, "url="+link, http.StatusBadRequest)
+		}
+	}
+
 	for _, p := range m.Permissions {
 		if !slices.Contains(orluPluginPermissions, p) {
 			return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.permissions.app_error", nil, "permission="+p, http.StatusBadRequest)
@@ -188,7 +198,7 @@ type OrluPlugin struct {
 	ManifestId   string             `json:"manifest_id"`
 	Manifest     OrluPluginManifest `json:"manifest"`
 	Status       string             `json:"status"`
-	Secret       string             `json:"secret,omitempty"`
+	Secret       string             `json:"-"`
 	BotUserId    string             `json:"bot_user_id"`
 	CreatorId    string             `json:"creator_id"`
 	CreateAt     int64              `json:"create_at"`
