@@ -15423,17 +15423,13 @@
     "defaultMessage": "(empty)",
     "description": "Placeholder shown in place of a value that is blank, in the before/after change list of the admin save-confirmation modal."
   },
-  "admin.userDetail.saveChangesModal.firstNameChange": {
-    "defaultMessage": "First Name: {oldFirstName} → {newFirstName}",
-    "description": "List item in the save-confirmation modal on the admin user configuration page showing a first name change; {oldFirstName} and {newFirstName} are the before/after values."
+  "admin.userDetail.saveChangesModal.fullNameChange": {
+    "defaultMessage": "Full Name: {oldFullName} → {newFullName}",
+    "description": ""
   },
   "admin.userDetail.saveChangesModal.incorrectPassword": {
     "defaultMessage": "Incorrect password. Please try again.",
     "description": "Error shown under the password field in the save-confirmation modal when the admin's entered password fails verification while changing their own email."
-  },
-  "admin.userDetail.saveChangesModal.lastNameChange": {
-    "defaultMessage": "Last Name: {oldLastName} → {newLastName}",
-    "description": "List item in the save-confirmation modal on the admin user configuration page showing a last name change; {oldLastName} and {newLastName} are the before/after values."
   },
   "admin.userDetail.saveChangesModal.message": {
     "defaultMessage": "You are about to save the following changes to {username}:",
@@ -15503,21 +15499,13 @@
     "defaultMessage": "This field has too many options to be edited here.",
     "description": "Note shown for a user attribute on the user detail page in System Console > Users when the attribute has too many options to edit on this page."
   },
-  "admin.userManagement.userDetail.firstName": {
-    "defaultMessage": "First Name",
-    "description": "Field label for the user's first name on the admin user configuration page."
+  "admin.userManagement.userDetail.fullName": {
+    "defaultMessage": "Full Name",
+    "description": ""
   },
-  "admin.userManagement.userDetail.firstName.input": {
-    "defaultMessage": "Enter first name",
-    "description": "Placeholder text in the first name input on the user detail page in the System Console."
-  },
-  "admin.userManagement.userDetail.lastName": {
-    "defaultMessage": "Last Name",
-    "description": "Field label for the user's last name on the admin user configuration page."
-  },
-  "admin.userManagement.userDetail.lastName.input": {
-    "defaultMessage": "Enter last name",
-    "description": "Placeholder text in the last name input on the user detail page in the System Console."
+  "admin.userManagement.userDetail.fullName.input": {
+    "defaultMessage": "Enter full name",
+    "description": ""
   },
   "admin.userManagement.userDetail.ldap": {
     "defaultMessage": "AD/LDAP: {propertyName}",

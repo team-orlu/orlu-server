@@ -78,8 +78,7 @@ export type State = {
     user?: UserProfile;
     usernameField: string;
     usernameError: string | null;
-    firstNameField: string;
-    lastNameField: string;
+    fullNameField: string;
     emailField: string;
     emailError: string | null;
     authDataField: string;
@@ -104,14 +103,15 @@ export type State = {
     showSaveConfirmationModal: boolean;
 };
 
+const joinFullName = (user?: UserProfile) => [user?.first_name, user?.last_name].filter(Boolean).join(' ');
+
 export class SystemUserDetail extends PureComponent<Props, State> {
     constructor(props: Props) {
         super(props);
         this.state = {
             usernameField: '',
             usernameError: null,
-            firstNameField: '',
-            lastNameField: '',
+            fullNameField: '',
             emailField: '',
             emailError: null,
             authDataField: '',
@@ -152,8 +152,7 @@ export class SystemUserDetail extends PureComponent<Props, State> {
                     user: userResult.data,
                     emailField: userResult.data.email, // Set emailField to the email of the user for editing purposes
                     usernameField: userResult.data.username,
-                    firstNameField: userResult.data.first_name,
-                    lastNameField: userResult.data.last_name,
+                    fullNameField: joinFullName(userResult.data),
                     authDataField: userResult.data.auth_data || '',
                     customProfileAttributeValues: cpaValues,
                     originalCpaValues: {...cpaValues}, // Deep copy for change tracking
@@ -238,7 +237,7 @@ export class SystemUserDetail extends PureComponent<Props, State> {
         if (!state.user) {
             return false;
         }
-        return state.firstNameField !== state.user.first_name || state.lastNameField !== state.user.last_name;
+        return state.fullNameField !== joinFullName(state.user);
     };
 
     private hasCpaChanges = (state: State = this.state): boolean => {
@@ -473,24 +472,13 @@ export class SystemUserDetail extends PureComponent<Props, State> {
         });
     };
 
-    handleFirstNameChange = (event: ChangeEvent<HTMLInputElement>) => {
+    handleFullNameChange = (event: ChangeEvent<HTMLInputElement>) => {
         if (!this.state.user) {
             return;
         }
 
         this.setState({
-            firstNameField: event.target.value,
-            error: null, // Clear any errors when user starts editing
-        });
-    };
-
-    handleLastNameChange = (event: ChangeEvent<HTMLInputElement>) => {
-        if (!this.state.user) {
-            return;
-        }
-
-        this.setState({
-            lastNameField: event.target.value,
+            fullNameField: event.target.value,
             error: null, // Clear any errors when user starts editing
         });
     };
@@ -718,7 +706,7 @@ export class SystemUserDetail extends PureComponent<Props, State> {
             </label>,
         );
 
-        const nameField = (fieldKey: 'firstNameField' | 'lastNameField', label: React.ReactNode, onChange: (event: ChangeEvent<HTMLInputElement>) => void, placeholder: string, maxLength: number) => (
+        const nameField = (fieldKey: 'fullNameField', label: React.ReactNode, onChange: (event: ChangeEvent<HTMLInputElement>) => void, placeholder: string, maxLength: number) => (
             <label key={fieldKey}>
                 {label}
                 {this.state.user?.auth_service ? (
@@ -758,31 +746,17 @@ export class SystemUserDetail extends PureComponent<Props, State> {
         );
 
         fields.push(nameField(
-            'firstNameField',
+            'fullNameField',
             <FormattedMessage
-                id='admin.userManagement.userDetail.firstName'
-                defaultMessage='First Name'
+                id='admin.userManagement.userDetail.fullName'
+                defaultMessage='Full Name'
             />,
-            this.handleFirstNameChange,
+            this.handleFullNameChange,
             this.props.intl.formatMessage({
-                id: 'admin.userManagement.userDetail.firstName.input',
-                defaultMessage: 'Enter first name',
+                id: 'admin.userManagement.userDetail.fullName.input',
+                defaultMessage: 'Enter full name',
             }),
             Constants.MAX_FIRSTNAME_LENGTH,
-        ));
-
-        fields.push(nameField(
-            'lastNameField',
-            <FormattedMessage
-                id='admin.userManagement.userDetail.lastName'
-                defaultMessage='Last Name'
-            />,
-            this.handleLastNameChange,
-            this.props.intl.formatMessage({
-                id: 'admin.userManagement.userDetail.lastName.input',
-                defaultMessage: 'Enter last name',
-            }),
-            Constants.MAX_LASTNAME_LENGTH,
         ));
 
         fields.push(
@@ -957,27 +931,14 @@ export class SystemUserDetail extends PureComponent<Props, State> {
             );
         }
 
-        if (this.state.user && this.state.firstNameField !== this.state.user.first_name) {
+        if (this.state.user && this.hasNameChanges()) {
             fields.push(
                 <FormattedMessage
-                    id='admin.userDetail.saveChangesModal.firstNameChange'
-                    defaultMessage='First Name: {oldFirstName} → {newFirstName}'
+                    id='admin.userDetail.saveChangesModal.fullNameChange'
+                    defaultMessage='Full Name: {oldFullName} → {newFullName}'
                     values={{
-                        oldFirstName: this.state.user.first_name || this.formatEmptyValue(),
-                        newFirstName: this.state.firstNameField || this.formatEmptyValue(),
-                    }}
-                />,
-            );
-        }
-
-        if (this.state.user && this.state.lastNameField !== this.state.user.last_name) {
-            fields.push(
-                <FormattedMessage
-                    id='admin.userDetail.saveChangesModal.lastNameChange'
-                    defaultMessage='Last Name: {oldLastName} → {newLastName}'
-                    values={{
-                        oldLastName: this.state.user.last_name || this.formatEmptyValue(),
-                        newLastName: this.state.lastNameField || this.formatEmptyValue(),
+                        oldFullName: joinFullName(this.state.user) || this.formatEmptyValue(),
+                        newFullName: this.state.fullNameField.trim() || this.formatEmptyValue(),
                     }}
                 />,
             );
@@ -1105,8 +1066,7 @@ export class SystemUserDetail extends PureComponent<Props, State> {
         this.setState({
             usernameField: this.state?.user?.username || '',
             usernameError: null,
-            firstNameField: this.state.user?.first_name || '',
-            lastNameField: this.state.user?.last_name || '',
+            fullNameField: joinFullName(this.state.user),
             emailField: this.state.user?.email || '',
             emailError: null,
             authDataField: this.state.user?.auth_data || '',
@@ -1177,8 +1137,9 @@ export class SystemUserDetail extends PureComponent<Props, State> {
                 }
 
                 if (nameChanged) {
-                    updatedUser.first_name = this.state.firstNameField.trim();
-                    updatedUser.last_name = this.state.lastNameField.trim();
+                    // The whole name lives in first_name; last_name is cleared so it is not shown twice.
+                    updatedUser.first_name = this.state.fullNameField.trim();
+                    updatedUser.last_name = '';
                 }
 
                 // If editing own email, include password for verification
@@ -1281,8 +1242,7 @@ export class SystemUserDetail extends PureComponent<Props, State> {
                 user: updatedUser,
                 usernameField: updatedUser.username,
                 usernameError: null,
-                firstNameField: updatedUser.first_name,
-                lastNameField: updatedUser.last_name,
+                fullNameField: joinFullName(updatedUser),
                 emailField: updatedUser.email,
                 emailError: null,
                 authDataField: updatedUser.auth_data || '',

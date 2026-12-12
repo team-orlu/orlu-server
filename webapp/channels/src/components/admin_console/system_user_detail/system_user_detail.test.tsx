@@ -198,10 +198,7 @@ describe('SystemUserDetail', () => {
             expect(defaultProps.setNavigationBlocked).toHaveBeenCalledWith(true);
         });
 
-        test.each([
-            ['first name', 'Enter first name'],
-            ['last name', 'Enter last name'],
-        ])('should detect %s changes and enable save', async (_fieldName, placeholder) => {
+        test('should detect full name changes and enable save', async () => {
             const userEventInstance = userEvent.setup();
             const setNavigationBlocked = jest.fn();
             renderWithContext(
@@ -213,7 +210,7 @@ describe('SystemUserDetail', () => {
 
             await waitForElementToBeRemoved(() => screen.queryAllByTestId('loadingSpinner'));
 
-            const input = screen.getByPlaceholderText(placeholder);
+            const input = screen.getByPlaceholderText('Enter full name');
             await userEventInstance.clear(input);
             await userEventInstance.type(input, 'New Name');
 
@@ -229,7 +226,7 @@ describe('SystemUserDetail', () => {
             last_name: 'Old Last',
         };
 
-        test('should show name changes, trim values, and patch the user on save', async () => {
+        test('should merge first and last name into one field and save it as first_name', async () => {
             const userEventInstance = userEvent.setup();
             const getNameUser = jest.fn().mockResolvedValue({data: nameUser, error: null});
             const patchUser = jest.fn().mockImplementation((updatedUser: UserProfile) => Promise.resolve({data: updatedUser, error: null}));
@@ -243,24 +240,21 @@ describe('SystemUserDetail', () => {
 
             await waitForElementToBeRemoved(() => screen.queryAllByTestId('loadingSpinner'));
 
-            const firstNameInput = screen.getByPlaceholderText('Enter first name');
-            const lastNameInput = screen.getByPlaceholderText('Enter last name');
-            await userEventInstance.clear(firstNameInput);
-            await userEventInstance.type(firstNameInput, '  New First  ');
-            await userEventInstance.clear(lastNameInput);
-            await userEventInstance.type(lastNameInput, '  New Last  ');
+            const fullNameInput = screen.getByPlaceholderText('Enter full name');
+            expect(fullNameInput).toHaveValue('Old First Old Last');
+            await userEventInstance.clear(fullNameInput);
+            await userEventInstance.type(fullNameInput, '  홍길동  ');
             await userEventInstance.click(screen.getByRole('button', {name: 'Save'}));
 
             const changesList = await screen.findByTestId('changesList');
-            expect(changesList).toHaveTextContent('First Name: Old First → New First');
-            expect(changesList).toHaveTextContent('Last Name: Old Last → New Last');
+            expect(changesList).toHaveTextContent('Full Name: Old First Old Last → 홍길동');
 
             await userEventInstance.click(screen.getByRole('button', {name: 'Save Changes'}));
 
             await waitFor(() => {
                 expect(patchUser).toHaveBeenCalledWith(expect.objectContaining({
-                    first_name: 'New First',
-                    last_name: 'New Last',
+                    first_name: '홍길동',
+                    last_name: '',
                 }));
             });
         });
@@ -283,13 +277,13 @@ describe('SystemUserDetail', () => {
 
             await waitForElementToBeRemoved(() => screen.queryAllByTestId('loadingSpinner'));
 
-            await userEventInstance.clear(screen.getByPlaceholderText('Enter first name'));
+            await userEventInstance.clear(screen.getByPlaceholderText('Enter full name'));
             await userEventInstance.click(screen.getByRole('button', {name: 'Save'}));
 
-            expect(await screen.findByTestId('changesList')).toHaveTextContent('First Name: Old First → (translated empty)');
+            expect(await screen.findByTestId('changesList')).toHaveTextContent('Full Name: Old First Old Last → (translated empty)');
         });
 
-        test('should reset first and last names on cancel', async () => {
+        test('should reset the full name on cancel', async () => {
             const userEventInstance = userEvent.setup();
             const getNameUser = jest.fn().mockResolvedValue({data: nameUser, error: null});
             renderWithContext(
@@ -301,16 +295,12 @@ describe('SystemUserDetail', () => {
 
             await waitForElementToBeRemoved(() => screen.queryAllByTestId('loadingSpinner'));
 
-            const firstNameInput = screen.getByPlaceholderText('Enter first name');
-            const lastNameInput = screen.getByPlaceholderText('Enter last name');
-            await userEventInstance.clear(firstNameInput);
-            await userEventInstance.type(firstNameInput, 'New First');
-            await userEventInstance.clear(lastNameInput);
-            await userEventInstance.type(lastNameInput, 'New Last');
+            const fullNameInput = screen.getByPlaceholderText('Enter full name');
+            await userEventInstance.clear(fullNameInput);
+            await userEventInstance.type(fullNameInput, 'New Name');
             await userEventInstance.click(screen.getByRole('button', {name: 'Cancel'}));
 
-            expect(firstNameInput).toHaveValue('Old First');
-            expect(lastNameInput).toHaveValue('Old Last');
+            expect(fullNameInput).toHaveValue('Old First Old Last');
             expect(screen.getByRole('button', {name: 'Save'})).toBeDisabled();
         });
     });
