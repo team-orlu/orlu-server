@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -111,6 +112,10 @@ func (m *OrluPluginManifest) IsValid(allowHTTP bool) *AppError {
 	u, err := url.Parse(m.RootURL)
 	if err != nil || u.Host == "" || !(u.Scheme == "https" || (allowHTTP && u.Scheme == "http")) {
 		return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.root_url.app_error", nil, "root_url="+m.RootURL, http.StatusBadRequest)
+	}
+	// Later code builds URLs as root_url + "/orlu/...", so the root must stay plain.
+	if u.User != nil || strings.ContainsAny(m.RootURL, "?#") || strings.HasSuffix(m.RootURL, "/") {
+		return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.root_url_format.app_error", nil, "root_url="+m.RootURL, http.StatusBadRequest)
 	}
 
 	for _, p := range m.Permissions {

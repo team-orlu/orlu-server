@@ -9866,6 +9866,11 @@
     "description": "API error when writing changes to a registered OAuth application fails; 'app' means OAuth application."
   },
   {
+    "id": "app.orlu_plugin.fetch_manifest.app_error",
+    "translation": "Could not fetch a valid plugin manifest from the given URL.",
+    "description": "API error when the plugin manifest URL is unreachable, not https, too large, not JSON, or the response is not a valid manifest."
+  },
+  {
     "id": "app.pap.access_control.channel_default",
     "translation": "Membership policies cannot be applied to team default channels.",
     "description": "API error when an attribute-based membership policy is applied to a team's default channel (e.g. Town Square), which is not allowed; 'pap' = Policy Administration Point, admin-facing."
@@ -16265,6 +16270,11 @@
     "id": "model.orlu_plugin.is_valid.root_url.app_error",
     "translation": "Invalid plugin root_url. It must be an absolute https URL.",
     "description": "API validation error when a plugin manifest's root_url is not a valid absolute https URL (http is allowed only in developer mode)."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.root_url_format.app_error",
+    "translation": "Invalid plugin root_url. It must not contain credentials, a query, a fragment, or a trailing slash.",
+    "description": "API validation error when a plugin manifest's root_url has userinfo, a query string, a fragment, or ends with a slash."
   },
   {
     "id": "model.orlu_plugin.is_valid.settings.app_error",
