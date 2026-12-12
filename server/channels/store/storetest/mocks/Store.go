@@ -874,6 +874,26 @@ func (_m *Store) OAuth() store.OAuthStore {
 	return r0
 }
 
+// OrluPlugin provides a mock function with no fields
+func (_m *Store) OrluPlugin() store.OrluPluginStore {
+	ret := _m.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for OrluPlugin")
+	}
+
+	var r0 store.OrluPluginStore
+	if rf, ok := ret.Get(0).(func() store.OrluPluginStore); ok {
+		r0 = rf()
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(store.OrluPluginStore)
+		}
+	}
+
+	return r0
+}
+
 // OutgoingOAuthConnection provides a mock function with no fields
 func (_m *Store) OutgoingOAuthConnection() store.OutgoingOAuthConnectionStore {
 	ret := _m.Called()

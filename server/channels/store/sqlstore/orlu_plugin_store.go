@@ -1,0 +1,277 @@
+// Copyright (c) 2026-present BeginBuddy, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+package sqlstore
+
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+
+	"github.com/lib/pq"
+
+	"github.com/team-orlu/orlu-server/server/channels/store"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/request"
+)
+
+type SqlOrluPluginStore struct{ *SqlStore }
+
+const (
+	orluPluginFields   = "id,manifestid,manifest,status,secret,botuserid,creatorid,createat,updateat,failingsince"
+	orluDeliveryFields = "id,pluginid,payload,attempts,nextattemptat,status,createat,updateat"
+)
+
+// orluPluginRow maps the columns explicitly so the Manifest alone goes into the jsonb column.
+type orluPluginRow struct {
+	Id           string
+	ManifestId   string
+	Manifest     []byte
+	Status       string
+	Secret       string
+	BotUserId    string
+	CreatorId    string
+	CreateAt     int64
+	UpdateAt     int64
+	FailingSince int64
+}
+
+func (r *orluPluginRow) toModel() (*model.OrluPlugin, error) {
+	p := &model.OrluPlugin{Id: r.Id, ManifestId: r.ManifestId, Status: r.Status, Secret: r.Secret, BotUserId: r.BotUserId,
+		CreatorId: r.CreatorId, CreateAt: r.CreateAt, UpdateAt: r.UpdateAt, FailingSince: r.FailingSince}
+	if err := json.Unmarshal(r.Manifest, &p.Manifest); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+func orluPluginConflict(err error) error {
+	var pqErr *pq.Error
+	if errors.As(err, &pqErr) && pqErr.Code == "23505" {
+		return store.NewErrConflict("OrluPlugin", err, "")
+	}
+	return err
+}
+
+func (s *SqlOrluPluginStore) getOne(r request.CTX, where string, arg string) (*model.OrluPlugin, error) {
+	var row orluPluginRow
+	if err := s.GetMaster().DB().GetContext(r.Context(), &row, "SELECT "+orluPluginFields+" FROM orluplugins WHERE "+where+"=$1", arg); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, store.NewErrNotFound("OrluPlugin", arg)
+		}
+		return nil, err
+	}
+	return row.toModel()
+}
+
+func (s *SqlOrluPluginStore) Save(r request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+	if p.Id == "" {
+		p.Id = model.NewId()
+	}
+	if p.CreateAt == 0 {
+		p.CreateAt = model.GetMillis()
+	}
+	p.UpdateAt = p.CreateAt
+	manifest, err := json.Marshal(p.Manifest)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.GetMaster().DB().ExecContext(r.Context(),
+		"INSERT INTO orluplugins("+orluPluginFields+") VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+		p.Id, p.ManifestId, manifest, p.Status, p.Secret, p.BotUserId, p.CreatorId, p.CreateAt, p.UpdateAt, p.FailingSince)
+	if err != nil {
+		return nil, orluPluginConflict(err)
+	}
+	return p, nil
+}
+
+func (s *SqlOrluPluginStore) Update(r request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+	manifest, err := json.Marshal(p.Manifest)
+	if err != nil {
+		return nil, err
+	}
+	p.UpdateAt = model.GetMillis()
+	res, err := s.GetMaster().DB().ExecContext(r.Context(),
+		"UPDATE orluplugins SET manifestid=$2,manifest=$3,status=$4,secret=$5,botuserid=$6,updateat=$7,failingsince=$8 WHERE id=$1",
+		p.Id, p.ManifestId, manifest, p.Status, p.Secret, p.BotUserId, p.UpdateAt, p.FailingSince)
+	if err != nil {
+		return nil, orluPluginConflict(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return nil, store.NewErrNotFound("OrluPlugin", p.Id)
+	}
+	return p, nil
+}
+
+func (s *SqlOrluPluginStore) Get(r request.CTX, id string) (*model.OrluPlugin, error) {
+	return s.getOne(r, "id", id)
+}
+
+func (s *SqlOrluPluginStore) GetByManifestId(r request.CTX, manifestID string) (*model.OrluPlugin, error) {
+	return s.getOne(r, "manifestid", manifestID)
+}
+
+func (s *SqlOrluPluginStore) GetByBotUserId(r request.CTX, botUserID string) (*model.OrluPlugin, error) {
+	return s.getOne(r, "botuserid", botUserID)
+}
+
+func (s *SqlOrluPluginStore) GetAll(r request.CTX) ([]*model.OrluPlugin, error) {
+	var rows []orluPluginRow
+	if err := s.GetMaster().DB().SelectContext(r.Context(), &rows, "SELECT "+orluPluginFields+" FROM orluplugins ORDER BY createat, id"); err != nil {
+		return nil, err
+	}
+	out := make([]*model.OrluPlugin, 0, len(rows))
+	for i := range rows {
+		p, err := rows[i].toModel()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (s *SqlOrluPluginStore) Delete(r request.CTX, id string) error {
+	tx, err := s.GetMaster().DB().BeginTxx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	for _, t := range []string{"orlupluginsettings", "orlupluginDeliveries", "orlupluginDialogs"} {
+		if _, err := tx.ExecContext(r.Context(), "DELETE FROM "+t+" WHERE pluginid=$1", id); err != nil {
+			return err
+		}
+	}
+	res, err := tx.ExecContext(r.Context(), "DELETE FROM orluplugins WHERE id=$1", id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.NewErrNotFound("OrluPlugin", id)
+	}
+	return tx.Commit()
+}
+
+func (s *SqlOrluPluginStore) GetSettings(r request.CTX, pluginID, teamID string) (map[string]string, error) {
+	var rows []struct{ Key, Value string }
+	if err := s.GetMaster().DB().SelectContext(r.Context(), &rows, "SELECT key, value FROM orlupluginsettings WHERE pluginid=$1 AND teamid=$2", pluginID, teamID); err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, row := range rows {
+		out[row.Key] = row.Value
+	}
+	return out, nil
+}
+
+func (s *SqlOrluPluginStore) SetSettings(r request.CTX, pluginID, teamID string, set map[string]string, remove []string) error {
+	tx, err := s.GetMaster().DB().BeginTxx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	for k, v := range set {
+		if _, err := tx.ExecContext(r.Context(),
+			"INSERT INTO orlupluginsettings(pluginid,teamid,key,value) VALUES($1,$2,$3,$4) ON CONFLICT (pluginid,teamid,key) DO UPDATE SET value=EXCLUDED.value",
+			pluginID, teamID, k, v); err != nil {
+			return err
+		}
+	}
+	if len(remove) > 0 {
+		if _, err := tx.ExecContext(r.Context(), "DELETE FROM orlupluginsettings WHERE pluginid=$1 AND teamid=$2 AND key=ANY($3)", pluginID, teamID, pq.Array(remove)); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *SqlOrluPluginStore) EnqueueDeliveries(r request.CTX, ds []*model.OrluPluginDelivery) error {
+	if len(ds) == 0 {
+		return nil
+	}
+	tx, err := s.GetMaster().DB().BeginTxx(r.Context(), nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	now := model.GetMillis()
+	for _, d := range ds {
+		if d.Id == "" {
+			d.Id = model.NewId()
+		}
+		d.Status = model.OrluPluginDeliveryStatusPending
+		d.CreateAt, d.UpdateAt = now, now
+		if _, err := tx.ExecContext(r.Context(), "INSERT INTO orlupluginDeliveries("+orluDeliveryFields+") VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+			d.Id, d.PluginId, d.Payload, d.Attempts, d.NextAttemptAt, d.Status, d.CreateAt, d.UpdateAt); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ClaimDueDeliveries picks and leases in one statement; SKIP LOCKED lets concurrent workers claim disjoint rows.
+func (s *SqlOrluPluginStore) ClaimDueDeliveries(r request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error) {
+	var ds []*model.OrluPluginDelivery
+	err := s.GetMaster().DB().SelectContext(r.Context(), &ds,
+		"UPDATE orlupluginDeliveries SET nextattemptat=$1 WHERE id IN ("+
+			"SELECT id FROM orlupluginDeliveries WHERE status='pending' AND nextattemptat<=$2 ORDER BY nextattemptat LIMIT $3 FOR UPDATE SKIP LOCKED"+
+			") RETURNING "+orluDeliveryFields, now+leaseMs, now, limit)
+	return ds, err
+}
+
+func (s *SqlOrluPluginStore) finish(r request.CTX, id, status string, now int64) error {
+	_, err := s.GetMaster().DB().ExecContext(r.Context(), "UPDATE orlupluginDeliveries SET status=$2,updateat=$3 WHERE id=$1", id, status, now)
+	return err
+}
+
+func (s *SqlOrluPluginStore) MarkDelivered(r request.CTX, id string, now int64) error {
+	return s.finish(r, id, model.OrluPluginDeliveryStatusDelivered, now)
+}
+
+func (s *SqlOrluPluginStore) MarkFailed(r request.CTX, id string, now int64) error {
+	return s.finish(r, id, model.OrluPluginDeliveryStatusFailed, now)
+}
+
+func (s *SqlOrluPluginStore) ScheduleRetry(r request.CTX, id string, attempts int, nextAt int64) error {
+	_, err := s.GetMaster().DB().ExecContext(r.Context(), "UPDATE orlupluginDeliveries SET attempts=$2,nextattemptat=$3,updateat=$4 WHERE id=$1", id, attempts, nextAt, model.GetMillis())
+	return err
+}
+
+func (s *SqlOrluPluginStore) DeletePendingDeliveries(r request.CTX, pluginID string) error {
+	_, err := s.GetMaster().DB().ExecContext(r.Context(), "DELETE FROM orlupluginDeliveries WHERE pluginid=$1 AND status='pending'", pluginID)
+	return err
+}
+
+func (s *SqlOrluPluginStore) CleanupDeliveries(r request.CTX, before int64) (int64, error) {
+	res, err := s.GetMaster().DB().ExecContext(r.Context(), "DELETE FROM orlupluginDeliveries WHERE status IN ('delivered','failed') AND updateat<$1", before)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+func (s *SqlOrluPluginStore) CountDeliveries(r request.CTX, pluginID string, since int64) (int64, int64, error) {
+	var c struct{ Delivered, Failed int64 }
+	err := s.GetMaster().DB().GetContext(r.Context(), &c,
+		"SELECT count(*) FILTER (WHERE status='delivered') AS delivered, count(*) FILTER (WHERE status='failed') AS failed FROM orlupluginDeliveries WHERE pluginid=$1 AND updateat>=$2", pluginID, since)
+	return c.Delivered, c.Failed, err
+}
+
+func (s *SqlOrluPluginStore) SaveDialog(r request.CTX, d *model.OrluPluginDialog) error {
+	if d.Id == "" {
+		d.Id = model.NewId()
+	}
+	_, err := s.GetMaster().DB().ExecContext(r.Context(), "INSERT INTO orlupluginDialogs(id,pluginid,url,expireat) VALUES($1,$2,$3,$4)", d.Id, d.PluginId, d.URL, d.ExpireAt)
+	return err
+}
+
+func (s *SqlOrluPluginStore) GetDialog(r request.CTX, id string, now int64) (*model.OrluPluginDialog, error) {
+	var d model.OrluPluginDialog
+	if err := s.GetMaster().DB().GetContext(r.Context(), &d, "SELECT id,pluginid,url,expireat FROM orlupluginDialogs WHERE id=$1 AND expireat>$2", id, now); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, store.NewErrNotFound("OrluPluginDialog", id)
+		}
+		return nil, err
+	}
+	return &d, nil
+}

@@ -1,0 +1,209 @@
+// Copyright (c) 2026-present BeginBuddy, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+package sqlstore
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/team-orlu/orlu-server/server/channels/store"
+	"github.com/team-orlu/orlu-server/server/public/model"
+	"github.com/team-orlu/orlu-server/server/public/shared/request"
+)
+
+func TestOrluPluginStore(t *testing.T) {
+	ss := openDeletionJobStore(t, deletionJobTestDB(t))
+	ps := ss.OrluPlugin()
+	r := request.TestContext(t)
+
+	newPlugin := func() *model.OrluPlugin {
+		mid := "com.test" + model.NewId()[:8] + ".plugin"
+		p, err := ps.Save(r, &model.OrluPlugin{
+			ManifestId: mid,
+			Manifest:   model.OrluPluginManifest{Id: mid, Name: "Test", Version: "1.0.0", RootURL: "https://example.com", Permissions: []string{}, Events: []string{"settings_changed"}},
+			Status:     model.OrluPluginStatusEnabled,
+			Secret:     "s3cret",
+			BotUserId:  model.NewId(),
+			CreatorId:  model.NewId(),
+		})
+		require.NoError(t, err)
+		return p
+	}
+	isNotFound := func(err error) bool { var nf *store.ErrNotFound; return errors.As(err, &nf) }
+	deliveries := func(pluginID string, nexts ...int64) []*model.OrluPluginDelivery {
+		var ds []*model.OrluPluginDelivery
+		for _, n := range nexts {
+			ds = append(ds, &model.OrluPluginDelivery{PluginId: pluginID, Payload: `{"type":"post_created"}`, NextAttemptAt: n})
+		}
+		return ds
+	}
+
+	t.Run("SaveGetAndConflict", func(t *testing.T) {
+		p := newPlugin()
+		require.NotEmpty(t, p.Id)
+		require.NotZero(t, p.CreateAt)
+
+		for name, got := range map[string]func() (*model.OrluPlugin, error){
+			"Get":             func() (*model.OrluPlugin, error) { return ps.Get(r, p.Id) },
+			"GetByManifestId": func() (*model.OrluPlugin, error) { return ps.GetByManifestId(r, p.ManifestId) },
+			"GetByBotUserId":  func() (*model.OrluPlugin, error) { return ps.GetByBotUserId(r, p.BotUserId) },
+		} {
+			g, err := got()
+			require.NoError(t, err, name)
+			require.Equal(t, p.Id, g.Id, name)
+			require.Equal(t, "s3cret", g.Secret, name)
+			require.Equal(t, p.Manifest, g.Manifest, name)
+		}
+
+		dup := *p
+		dup.Id = ""
+		dup.BotUserId = model.NewId()
+		_, err := ps.Save(r, &dup)
+		var c *store.ErrConflict
+		require.True(t, errors.As(err, &c), "%v", err)
+
+		_, err = ps.Get(r, model.NewId())
+		require.True(t, isNotFound(err))
+
+		all, err := ps.GetAll(r)
+		require.NoError(t, err)
+		found := false
+		for _, a := range all {
+			found = found || a.Id == p.Id
+		}
+		require.True(t, found)
+	})
+
+	t.Run("Update", func(t *testing.T) {
+		p := newPlugin()
+		p.Status = model.OrluPluginStatusUnresponsive
+		p.FailingSince = 42
+		p.Manifest.Version = "2.0.0"
+		u, err := ps.Update(r, p)
+		require.NoError(t, err)
+		g, err := ps.Get(r, p.Id)
+		require.NoError(t, err)
+		require.Equal(t, model.OrluPluginStatusUnresponsive, g.Status)
+		require.EqualValues(t, 42, g.FailingSince)
+		require.Equal(t, "2.0.0", g.Manifest.Version)
+		require.Equal(t, u.UpdateAt, g.UpdateAt)
+
+		_, err = ps.Update(r, &model.OrluPlugin{Id: model.NewId(), ManifestId: "x.y", BotUserId: model.NewId()})
+		require.True(t, isNotFound(err))
+	})
+
+	t.Run("Settings", func(t *testing.T) {
+		p := newPlugin()
+		team := model.NewId()
+		require.NoError(t, ps.SetSettings(r, p.Id, "", map[string]string{"a": "server", "b": "1"}, nil))
+		require.NoError(t, ps.SetSettings(r, p.Id, team, map[string]string{"a": "team"}, nil))
+
+		srv, err := ps.GetSettings(r, p.Id, "")
+		require.NoError(t, err)
+		require.Equal(t, map[string]string{"a": "server", "b": "1"}, srv)
+		tm, err := ps.GetSettings(r, p.Id, team)
+		require.NoError(t, err)
+		require.Equal(t, map[string]string{"a": "team"}, tm)
+
+		require.NoError(t, ps.SetSettings(r, p.Id, "", map[string]string{"a": "server2"}, []string{"b"}))
+		srv, err = ps.GetSettings(r, p.Id, "")
+		require.NoError(t, err)
+		require.Equal(t, map[string]string{"a": "server2"}, srv)
+	})
+
+	t.Run("DeliveryLifecycle", func(t *testing.T) {
+		p := newPlugin()
+		require.NoError(t, ps.EnqueueDeliveries(r, deliveries(p.Id, 1, 2, 1<<50)))
+
+		claimed, err := ps.ClaimDueDeliveries(r, 100, 10, 30000)
+		require.NoError(t, err)
+		require.Len(t, claimed, 2)
+		again, err := ps.ClaimDueDeliveries(r, 100, 10, 30000)
+		require.NoError(t, err)
+		require.Empty(t, again)
+
+		require.NoError(t, ps.MarkDelivered(r, claimed[0].Id, 200))
+		require.NoError(t, ps.MarkFailed(r, claimed[1].Id, 200))
+		d, f, err := ps.CountDeliveries(r, p.Id, 0)
+		require.NoError(t, err)
+		require.EqualValues(t, 1, d)
+		require.EqualValues(t, 1, f)
+		d, f, err = ps.CountDeliveries(r, p.Id, 201)
+		require.NoError(t, err)
+		require.EqualValues(t, 0, d+f)
+
+		require.NoError(t, ps.EnqueueDeliveries(r, deliveries(p.Id, 5)))
+		retry, err := ps.ClaimDueDeliveries(r, 100, 10, 30000)
+		require.NoError(t, err)
+		require.Len(t, retry, 1)
+		require.NoError(t, ps.ScheduleRetry(r, retry[0].Id, 1, 150))
+		due, err := ps.ClaimDueDeliveries(r, 150, 10, 30000)
+		require.NoError(t, err)
+		require.Len(t, due, 1)
+		require.Equal(t, 1, due[0].Attempts)
+	})
+
+	t.Run("DeletePendingAndCleanup", func(t *testing.T) {
+		p := newPlugin()
+		require.NoError(t, ps.EnqueueDeliveries(r, deliveries(p.Id, 1, 2, 1<<50)))
+		claimed, err := ps.ClaimDueDeliveries(r, 100, 1, 0)
+		require.NoError(t, err)
+		require.Len(t, claimed, 1)
+		require.NoError(t, ps.MarkDelivered(r, claimed[0].Id, 10))
+
+		require.NoError(t, ps.DeletePendingDeliveries(r, p.Id))
+		left, err := ps.ClaimDueDeliveries(r, 1<<60, 10, 0)
+		require.NoError(t, err)
+		for _, l := range left {
+			require.NotEqual(t, p.Id, l.PluginId)
+		}
+		d, _, err := ps.CountDeliveries(r, p.Id, 0)
+		require.NoError(t, err)
+		require.EqualValues(t, 1, d, "delivered row survives DeletePendingDeliveries")
+
+		n, err := ps.CleanupDeliveries(r, 5)
+		require.NoError(t, err)
+		require.Zero(t, n)
+		n, err = ps.CleanupDeliveries(r, 11)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, n, int64(1))
+		d, _, err = ps.CountDeliveries(r, p.Id, 0)
+		require.NoError(t, err)
+		require.Zero(t, d)
+	})
+
+	t.Run("Dialogs", func(t *testing.T) {
+		p := newPlugin()
+		dlg := &model.OrluPluginDialog{Id: model.NewId(), PluginId: p.Id, URL: "https://example.com/dialog", ExpireAt: 1000}
+		require.NoError(t, ps.SaveDialog(r, dlg))
+		g, err := ps.GetDialog(r, dlg.Id, 999)
+		require.NoError(t, err)
+		require.Equal(t, dlg, g)
+		_, err = ps.GetDialog(r, dlg.Id, 1000)
+		require.True(t, isNotFound(err))
+	})
+
+	t.Run("DeleteCascades", func(t *testing.T) {
+		p := newPlugin()
+		require.NoError(t, ps.SetSettings(r, p.Id, "", map[string]string{"a": "1"}, nil))
+		require.NoError(t, ps.EnqueueDeliveries(r, deliveries(p.Id, 1)))
+		dlg := &model.OrluPluginDialog{Id: model.NewId(), PluginId: p.Id, URL: "u", ExpireAt: 1 << 50}
+		require.NoError(t, ps.SaveDialog(r, dlg))
+
+		require.NoError(t, ps.Delete(r, p.Id))
+
+		_, err := ps.Get(r, p.Id)
+		require.True(t, isNotFound(err))
+		s, err := ps.GetSettings(r, p.Id, "")
+		require.NoError(t, err)
+		require.Empty(t, s)
+		_, err = ps.GetDialog(r, dlg.Id, 0)
+		require.True(t, isNotFound(err))
+		var n int
+		require.NoError(t, ss.GetMaster().DB().Get(&n, "SELECT count(*) FROM OrluPluginDeliveries WHERE PluginId=$1", p.Id))
+		require.Zero(t, n)
+	})
+}

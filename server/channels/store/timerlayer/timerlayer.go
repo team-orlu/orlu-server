@@ -47,6 +47,7 @@ type TimerLayer struct {
 	LinkMetadataStore               store.LinkMetadataStore
 	NotifyAdminStore                store.NotifyAdminStore
 	OAuthStore                      store.OAuthStore
+	OrluPluginStore                 store.OrluPluginStore
 	OutgoingOAuthConnectionStore    store.OutgoingOAuthConnectionStore
 	PostStore                       store.PostStore
 	PostAcknowledgementStore        store.PostAcknowledgementStore
@@ -197,6 +198,10 @@ func (s *TimerLayer) NotifyAdmin() store.NotifyAdminStore {
 
 func (s *TimerLayer) OAuth() store.OAuthStore {
 	return s.OAuthStore
+}
+
+func (s *TimerLayer) OrluPlugin() store.OrluPluginStore {
+	return s.OrluPluginStore
 }
 
 func (s *TimerLayer) OutgoingOAuthConnection() store.OutgoingOAuthConnectionStore {
@@ -477,6 +482,11 @@ type TimerLayerNotifyAdminStore struct {
 
 type TimerLayerOAuthStore struct {
 	store.OAuthStore
+	Root *TimerLayer
+}
+
+type TimerLayerOrluPluginStore struct {
+	store.OrluPluginStore
 	Root *TimerLayer
 }
 
@@ -8285,6 +8295,310 @@ func (s *TimerLayerOAuthStore) UpdateApp(app *model.OAuthApp) (*model.OAuthApp, 
 			success = "true"
 		}
 		s.Root.Metrics.ObserveStoreMethodDuration("OAuthStore.UpdateApp", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) ClaimDueDeliveries(rctx request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.ClaimDueDeliveries(rctx, now, limit, leaseMs)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.ClaimDueDeliveries", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) CleanupDeliveries(rctx request.CTX, before int64) (int64, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.CleanupDeliveries(rctx, before)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.CleanupDeliveries", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) CountDeliveries(rctx request.CTX, pluginID string, since int64) (int64, int64, error) {
+	start := time.Now()
+
+	result, resultVar1, err := s.OrluPluginStore.CountDeliveries(rctx, pluginID, since)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.CountDeliveries", success, elapsed)
+	}
+	return result, resultVar1, err
+}
+
+func (s *TimerLayerOrluPluginStore) Delete(rctx request.CTX, id string) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.Delete(rctx, id)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.Delete", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pluginID string) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.DeletePendingDeliveries(rctx, pluginID)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.DeletePendingDeliveries", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.EnqueueDeliveries(rctx, ds)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.EnqueueDeliveries", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) Get(rctx request.CTX, id string) (*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.Get(rctx, id)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.Get", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) GetAll(rctx request.CTX) ([]*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.GetAll(rctx)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.GetAll", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) GetByBotUserId(rctx request.CTX, botUserID string) (*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.GetByBotUserId(rctx, botUserID)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.GetByBotUserId", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) GetByManifestId(rctx request.CTX, manifestID string) (*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.GetByManifestId(rctx, manifestID)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.GetByManifestId", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) GetDialog(rctx request.CTX, id string, now int64) (*model.OrluPluginDialog, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.GetDialog(rctx, id, now)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.GetDialog", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) GetSettings(rctx request.CTX, pluginID string, teamID string) (map[string]string, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.GetSettings(rctx, pluginID, teamID)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.GetSettings", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) MarkDelivered(rctx request.CTX, id string, now int64) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.MarkDelivered(rctx, id, now)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.MarkDelivered", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) MarkFailed(rctx request.CTX, id string, now int64) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.MarkFailed(rctx, id, now)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.MarkFailed", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.Save(rctx, p)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.Save", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) SaveDialog(rctx request.CTX, d *model.OrluPluginDialog) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.SaveDialog(rctx, d)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.SaveDialog", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) ScheduleRetry(rctx request.CTX, id string, attempts int, nextAt int64) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.ScheduleRetry(rctx, id, attempts, nextAt)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.ScheduleRetry", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) SetSettings(rctx request.CTX, pluginID string, teamID string, set map[string]string, remove []string) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.SetSettings(rctx, pluginID, teamID, set, remove)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.SetSettings", success, elapsed)
+	}
+	return err
+}
+
+func (s *TimerLayerOrluPluginStore) Update(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.Update(rctx, p)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.Update", success, elapsed)
 	}
 	return result, err
 }
@@ -17350,6 +17664,7 @@ func New(childStore store.Store, metrics einterfaces.MetricsInterface) *TimerLay
 	newStore.LinkMetadataStore = &TimerLayerLinkMetadataStore{LinkMetadataStore: childStore.LinkMetadata(), Root: &newStore}
 	newStore.NotifyAdminStore = &TimerLayerNotifyAdminStore{NotifyAdminStore: childStore.NotifyAdmin(), Root: &newStore}
 	newStore.OAuthStore = &TimerLayerOAuthStore{OAuthStore: childStore.OAuth(), Root: &newStore}
+	newStore.OrluPluginStore = &TimerLayerOrluPluginStore{OrluPluginStore: childStore.OrluPlugin(), Root: &newStore}
 	newStore.OutgoingOAuthConnectionStore = &TimerLayerOutgoingOAuthConnectionStore{OutgoingOAuthConnectionStore: childStore.OutgoingOAuthConnection(), Root: &newStore}
 	newStore.PostStore = &TimerLayerPostStore{PostStore: childStore.Post(), Root: &newStore}
 	newStore.PostAcknowledgementStore = &TimerLayerPostAcknowledgementStore{PostAcknowledgementStore: childStore.PostAcknowledgement(), Root: &newStore}
