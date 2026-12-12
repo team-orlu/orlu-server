@@ -1,0 +1,138 @@
+// Copyright (c) 2015-present Mattermost, Inc. All Rights Reserved.
+// Modified by BeginBuddy, Inc. in 2026. See LICENSE.txt for license information.
+
+package model
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func validOrluPluginManifest() *OrluPluginManifest {
+	return &OrluPluginManifest{
+		Id:          "com.example.github",
+		Name:        "GitHub",
+		Version:     "1.0.0",
+		Description: "저장소 활동을 채널로 알려줍니다",
+		RootURL:     "https://github-plugin.example.com",
+		Permissions: []string{OrluPluginPermPostMessages, OrluPluginPermReadChannelEvents},
+		SlashCommands: []OrluPluginCommand{
+			{Trigger: "github", Description: "GitHub 연동", Hint: "subscribe owner/repo", Autocomplete: true},
+		},
+		Events: []string{OrluPluginEventPostCreated, OrluPluginEventBotAddedToChannel},
+		Settings: []OrluPluginSettingDef{
+			{Key: "default_org", Type: "text", Label: "기본 GitHub 조직"},
+			{Key: "notify_pushes", Type: "bool", Label: "푸시 알림", Default: false},
+			{Key: "github_token", Type: "secret", Label: "GitHub 토큰"},
+		},
+	}
+}
+
+func TestOrluPluginManifestIsValid(t *testing.T) {
+	tests := []struct {
+		name      string
+		mutate    func(m *OrluPluginManifest)
+		allowHTTP bool
+		wantErr   bool
+	}{
+		{"valid", func(m *OrluPluginManifest) {}, false, false},
+		{"id not reverse domain", func(m *OrluPluginManifest) { m.Id = "github" }, false, true},
+		{"empty name", func(m *OrluPluginManifest) { m.Name = "" }, false, true},
+		{"empty version", func(m *OrluPluginManifest) { m.Version = "" }, false, true},
+		{"http root url rejected", func(m *OrluPluginManifest) { m.RootURL = "http://localhost:8080" }, false, true},
+		{"http root url allowed", func(m *OrluPluginManifest) { m.RootURL = "http://localhost:8080" }, true, false},
+		{"relative root url", func(m *OrluPluginManifest) { m.RootURL = "/orlu" }, true, true},
+		{"ftp root url", func(m *OrluPluginManifest) { m.RootURL = "ftp://example.com" }, true, true},
+		{"empty trigger", func(m *OrluPluginManifest) { m.SlashCommands[0].Trigger = "" }, false, true},
+		{"trigger with space", func(m *OrluPluginManifest) { m.SlashCommands[0].Trigger = "git hub" }, false, true},
+		{"trigger with slash", func(m *OrluPluginManifest) { m.SlashCommands[0].Trigger = "/github" }, false, true},
+		{"duplicate trigger", func(m *OrluPluginManifest) {
+			m.SlashCommands = append(m.SlashCommands, OrluPluginCommand{Trigger: "github"})
+		}, false, true},
+		{"event without permission", func(m *OrluPluginManifest) { m.Permissions = []string{OrluPluginPermPostMessages} }, false, true},
+		{"unknown event", func(m *OrluPluginManifest) { m.Events = []string{"nope"} }, false, true},
+		{"unknown permission", func(m *OrluPluginManifest) { m.Permissions = append(m.Permissions, "nope") }, false, true},
+		{"unknown setting type", func(m *OrluPluginManifest) { m.Settings[0].Type = "number" }, false, true},
+		{"duplicate setting key", func(m *OrluPluginManifest) { m.Settings[1].Key = "default_org" }, false, true},
+		{"empty setting key", func(m *OrluPluginManifest) { m.Settings[0].Key = "" }, false, true},
+		{"select without options", func(m *OrluPluginManifest) { m.Settings[0].Type = "select" }, false, true},
+		{"no settings is fine", func(m *OrluPluginManifest) { m.Settings = nil }, false, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validOrluPluginManifest()
+			tc.mutate(m)
+			err := m.IsValid(tc.allowHTTP)
+			if tc.wantErr {
+				require.NotNil(t, err)
+				assert.Equal(t, 400, err.StatusCode)
+			} else {
+				require.Nil(t, err)
+			}
+		})
+	}
+}
+
+func TestOrluPluginSettingDefValidateValue(t *testing.T) {
+	boolDef := &OrluPluginSettingDef{Key: "b", Type: "bool"}
+	assert.NoError(t, boolDef.ValidateValue("true"))
+	assert.NoError(t, boolDef.ValidateValue("false"))
+	assert.Error(t, boolDef.ValidateValue("yes"))
+
+	selDef := &OrluPluginSettingDef{Key: "s", Type: "select", Options: []OrluPluginSettingOption{{Value: "a", Label: "A"}, {Value: "b", Label: "B"}}}
+	assert.NoError(t, selDef.ValidateValue("a"))
+	assert.Error(t, selDef.ValidateValue("c"))
+
+	assert.NoError(t, (&OrluPluginSettingDef{Key: "t", Type: "text"}).ValidateValue("아무 값"))
+	assert.NoError(t, (&OrluPluginSettingDef{Key: "k", Type: "secret"}).ValidateValue("x"))
+}
+
+func TestOrluPluginManifestExpandsAccess(t *testing.T) {
+	old := validOrluPluginManifest()
+
+	t.Run("permission added", func(t *testing.T) {
+		n := validOrluPluginManifest()
+		n.Permissions = append(n.Permissions, OrluPluginPermReadMembershipEvents)
+		assert.True(t, old.ExpandsAccess(n))
+	})
+	t.Run("event added", func(t *testing.T) {
+		n := validOrluPluginManifest()
+		n.Events = append(n.Events, OrluPluginEventReactionAdded)
+		assert.True(t, old.ExpandsAccess(n))
+	})
+	t.Run("only commands changed", func(t *testing.T) {
+		n := validOrluPluginManifest()
+		n.SlashCommands = []OrluPluginCommand{{Trigger: "gh"}}
+		assert.False(t, old.ExpandsAccess(n))
+	})
+	t.Run("access reduced", func(t *testing.T) {
+		n := validOrluPluginManifest()
+		n.Events = n.Events[:1]
+		assert.False(t, old.ExpandsAccess(n))
+	})
+}
+
+func TestOrluPluginSanitize(t *testing.T) {
+	p := &OrluPlugin{Id: NewId(), Secret: "s3cret"}
+	p.Sanitize()
+	assert.Empty(t, p.Secret)
+}
+
+func TestSignOrluPluginRequest(t *testing.T) {
+	const ts = int64(1765600000)
+	sig := SignOrluPluginRequest("secret", ts, []byte("{}"))
+
+	mac := hmac.New(sha256.New, []byte("secret"))
+	mac.Write([]byte("v1:1765600000:{}"))
+	assert.Equal(t, "v1="+hex.EncodeToString(mac.Sum(nil)), sig)
+
+	assert.Equal(t, sig, SignOrluPluginRequest("secret", ts, []byte("{}")))
+	assert.NotEqual(t, sig, SignOrluPluginRequest("secret", ts, []byte("{ }")))
+	assert.NotEqual(t, sig, SignOrluPluginRequest("other", ts, []byte("{}")))
+	assert.NotEqual(t, sig, SignOrluPluginRequest("secret", ts+1, []byte("{}")))
+}

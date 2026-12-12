@@ -16242,6 +16242,46 @@
     "description": "API error returned when a public OAuth client incorrectly sends a client secret during token exchange; audience is app developers."
   },
   {
+    "id": "model.orlu_plugin.is_valid.events.app_error",
+    "translation": "Invalid plugin event subscription.",
+    "description": "API validation error when a plugin manifest subscribes to an unknown event or one that needs a permission it did not request."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.id.app_error",
+    "translation": "Invalid plugin id. It must be in reverse-domain form such as com.example.github.",
+    "description": "API validation error when a plugin manifest's id is not in reverse-domain form."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.name.app_error",
+    "translation": "Plugin name is required.",
+    "description": "API validation error when a plugin manifest has an empty name."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.permissions.app_error",
+    "translation": "Unknown plugin permission.",
+    "description": "API validation error when a plugin manifest requests a permission that does not exist."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.root_url.app_error",
+    "translation": "Invalid plugin root_url. It must be an absolute https URL.",
+    "description": "API validation error when a plugin manifest's root_url is not a valid absolute https URL (http is allowed only in developer mode)."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.settings.app_error",
+    "translation": "Invalid plugin setting definition.",
+    "description": "API validation error when a plugin manifest has a setting with an empty or duplicate key, an unknown type, or a select type without options."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.trigger.app_error",
+    "translation": "Invalid or duplicate slash command trigger.",
+    "description": "API validation error when a plugin manifest has a slash command trigger that is empty, has invalid characters, or is listed twice."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.version.app_error",
+    "translation": "Plugin version is required.",
+    "description": "API validation error when a plugin manifest has an empty version."
+  },
+  {
     "id": "model.outgoing_hook.icon_url.app_error",
     "translation": "Invalid icon.",
     "description": "API error when an outgoing webhook's icon URL is invalid; 'icon' refers to the webhook's profile image."
