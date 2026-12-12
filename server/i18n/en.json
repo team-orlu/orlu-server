@@ -9871,6 +9871,46 @@
     "description": "API error when the plugin manifest URL is unreachable, not https, too large, not JSON, or the response is not a valid manifest."
   },
   {
+    "id": "app.orlu_plugin.install.duplicate.app_error",
+    "translation": "A plugin with this id is already installed.",
+    "description": "API error when installing a plugin whose manifest id is already installed on this server."
+  },
+  {
+    "id": "app.orlu_plugin.not_found.app_error",
+    "translation": "Plugin not found.",
+    "description": "API error when the requested plugin id does not exist."
+  },
+  {
+    "id": "app.orlu_plugin.reconnect.disabled.app_error",
+    "translation": "Turn the plugin on before reconnecting it.",
+    "description": "API error when an admin tries to reconnect (resend the install call to) a plugin that is turned off."
+  },
+  {
+    "id": "app.orlu_plugin.refresh.id_changed.app_error",
+    "translation": "The refreshed manifest has a different plugin id.",
+    "description": "API error when a plugin's manifest is fetched again and its id no longer matches the installed plugin."
+  },
+  {
+    "id": "app.orlu_plugin.refresh.needs_approval",
+    "translation": "The new plugin manifest asks for more permissions or events and needs approval.",
+    "description": "API error (409) when a refreshed plugin manifest requests new permissions or events; the admin must approve before it is applied."
+  },
+  {
+    "id": "app.orlu_plugin.store.app_error",
+    "translation": "Could not save or load the plugin.",
+    "description": "API error when a database operation on plugins fails."
+  },
+  {
+    "id": "app.orlu_plugin.teams_required.app_error",
+    "translation": "Choose at least one team for the plugin.",
+    "description": "API error when a plugin is installed or its teams are set with an empty team list."
+  },
+  {
+    "id": "app.orlu_plugin.trigger_taken.app_error",
+    "translation": "The slash command /{{.Trigger}} is already used by a built-in command or another plugin.",
+    "description": "API error when a plugin manifest declares a slash command trigger that a built-in command or another installed plugin already uses."
+  },
+  {
     "id": "app.pap.access_control.channel_default",
     "translation": "Membership policies cannot be applied to team default channels.",
     "description": "API error when an attribute-based membership policy is applied to a team's default channel (e.g. Town Square), which is not allowed; 'pap' = Policy Administration Point, admin-facing."
