@@ -90,6 +90,7 @@ describe('Guest Account - Guest User Invitation Email Flow', () => {
         });
 
         // # Create the guest account with email and password (email is pre-filled from the invite)
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').type(username);
         cy.get('#input_password-input').type(newTestPassword());
 

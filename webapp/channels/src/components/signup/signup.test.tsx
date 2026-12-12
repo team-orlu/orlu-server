@@ -5,6 +5,7 @@ import React from 'react';
 
 import type {ClientConfig} from '@orlu/types/config';
 
+import {createUser} from '@orlu/redux/actions/users';
 import {RequestStatus} from '@orlu/redux/constants';
 
 import {redirectUserToDefaultTeam} from 'actions/global_actions';
@@ -201,6 +202,7 @@ describe('components/signup/Signup', () => {
         const submitButton = screen.getByRole('button', {name: 'Create account'});
 
         await userEvent.type(emailInput, 'jdoe@mm.com');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'jdoe');
         await userEvent.type(passwordInput, 'password');
         await userEvent.click(termsCheckbox);
@@ -242,7 +244,7 @@ describe('components/signup/Signup', () => {
         const {unmount} = renderWithContext(<Signup/>);
 
         expect(screen.getByLabelText('Email address')).toBeDisabled();
-        expect(screen.getByLabelText('Choose a Username')).toHaveFocus();
+        expect(screen.getByLabelText('Full name')).toHaveFocus();
 
         unmount();
         mockLocation.search = 'd=' + encodeURIComponent(JSON.stringify({
@@ -269,6 +271,7 @@ describe('components/signup/Signup', () => {
         });
         renderWithContext(<Signup/>);
 
+        await userEvent.type(screen.getByLabelText('Full name'), 'Dave Roberts');
         await userEvent.type(screen.getByLabelText('Choose a Password'), 'password123');
         await userEvent.click(screen.getByRole('checkbox', {name: /terms and privacy policy checkbox/i}));
         await userEvent.click(screen.getByRole('button', {name: 'Create account'}));
@@ -276,6 +279,42 @@ describe('components/signup/Signup', () => {
         expect(await screen.findByText('This invite link is invalid')).toBeInTheDocument();
         expect(screen.getByText('Please speak with your Administrator to receive an invitation.')).toBeInTheDocument();
         expect(screen.queryByLabelText('Choose a Username')).not.toBeInTheDocument();
+    });
+
+    it('should prefill and lock the full name when pre-set by the inviter', () => {
+        mockLocation.search = 'd=' + encodeURIComponent(JSON.stringify({
+            email: 'dave.roberts@gmail.com',
+            first_name: 'Dave',
+            last_name: 'Roberts',
+        }));
+        renderWithContext(<Signup/>);
+
+        expect(screen.getByLabelText('Full name')).toHaveValue('Dave Roberts');
+        expect(screen.getByLabelText('Full name')).toBeDisabled();
+        expect(screen.getByLabelText('Choose a Username')).toHaveFocus();
+    });
+
+    it('should require the full name and send it as first_name', async () => {
+        renderWithContext(<Signup/>);
+
+        await userEvent.type(screen.getByLabelText('Email address'), 'jdoe@mm.com');
+        await userEvent.type(screen.getByLabelText('Choose a Username'), 'jdoe');
+        await userEvent.type(screen.getByLabelText('Choose a Password'), 'password');
+        await userEvent.click(screen.getByRole('checkbox', {name: /terms and privacy policy checkbox/i}));
+
+        const submitButton = screen.getByRole('button', {name: 'Create account'});
+        expect(submitButton).toBeDisabled();
+
+        await userEvent.type(screen.getByLabelText('Full name'), '  John Doe ');
+        expect(submitButton).not.toBeDisabled();
+        await userEvent.click(submitButton);
+
+        expect(createUser).toHaveBeenCalledWith(
+            expect.objectContaining({first_name: 'John Doe', last_name: ''}),
+            '',
+            '',
+            null,
+        );
     });
 
     it('should show the pre-set name line with only a first name', () => {
@@ -324,6 +363,7 @@ describe('components/signup/Signup', () => {
         const submitButton = screen.getByRole('button', {name: 'Create account'});
 
         await userEvent.type(emailInput, 'jdoe@mm.com');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'jdoe');
         await userEvent.type(passwordInput, 'password');
         await userEvent.click(termsCheckbox);
@@ -349,6 +389,7 @@ describe('components/signup/Signup', () => {
 
         // Submit with invalid email
         await userEvent.type(emailInput, 'invalid-email');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'testuser');
         await userEvent.type(passwordInput, '123');
         await userEvent.click(termsCheckbox);
@@ -373,6 +414,7 @@ describe('components/signup/Signup', () => {
 
         // Submit with valid email and username but invalid password
         await userEvent.type(emailInput, 'test@example.com');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'testuser');
         await userEvent.type(passwordInput, '123');
         await userEvent.click(termsCheckbox);
@@ -405,6 +447,7 @@ describe('components/signup/Signup', () => {
 
         // Submit with valid data that will trigger server error
         await userEvent.type(emailInput, 'test@example.com');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'existinguser');
         await userEvent.type(passwordInput, 'password123');
         await userEvent.click(termsCheckbox);
@@ -481,6 +524,7 @@ describe('components/signup/Signup', () => {
 
         // Fill in all fields but don't check terms
         await userEvent.type(emailInput, 'test@example.com');
+        await userEvent.type(screen.getByLabelText('Full name'), 'John Doe');
         await userEvent.type(usernameInput, 'testuser');
         await userEvent.type(passwordInput, 'ValidPassword123!');
 

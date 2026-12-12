@@ -6942,6 +6942,7 @@
   "signup_user_completed.emailIs": "{siteName}에 로그인할 때 이 주소를 사용합니다.",
   "signup_user_completed.emailLabel": "이메일 주소",
   "signup_user_completed.failed_update_user_state": "캐시를 지운 뒤 다시 로그인하세요.",
+  "signup_user_completed.fullName": "성명",
   "signup_user_completed.haveAccount": "이미 계정이 있으신가요?",
   "signup_user_completed.invalid_invite.message": "초대를 받으려면 관리자에게 문의하세요.",
   "signup_user_completed.invalid_invite.title": "유효하지 않은 초대 링크입니다",

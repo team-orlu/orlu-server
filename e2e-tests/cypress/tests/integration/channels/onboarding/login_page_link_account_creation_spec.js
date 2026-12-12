@@ -69,6 +69,7 @@ describe('Onboarding', () => {
         cy.get('.login-body-card', {timeout: TIMEOUTS.ONE_MIN}).should('be.visible');
         cy.findByText('Don\'t have an account?').should('be.visible').click();
         cy.get('#input_email').should('be.focused').and('be.visible').type(email);
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').should('be.visible').type(username);
         cy.get('#input_password-input').should('be.visible').type(password);
         cy.get('#signup-body-card-form-check-terms-and-privacy').check();

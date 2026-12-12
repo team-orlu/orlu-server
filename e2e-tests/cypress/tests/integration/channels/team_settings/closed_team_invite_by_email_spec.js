@@ -111,6 +111,7 @@ describe('Team Settings', () => {
 
         // # Type username and password
         cy.wait(TIMEOUTS.HALF_SEC);
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').type(username);
         cy.wait(TIMEOUTS.HALF_SEC);
         cy.get('#input_password-input').type(password);

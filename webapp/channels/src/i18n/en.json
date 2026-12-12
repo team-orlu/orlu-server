@@ -27751,6 +27751,10 @@
     "defaultMessage": "Please clear your cache and try to log in.",
     "description": "Error message on the email verification page when refreshing the user's profile fails after verification."
   },
+  "signup_user_completed.fullName": {
+    "defaultMessage": "Full name",
+    "description": "Placeholder for the full name input on the signup form."
+  },
   "signup_user_completed.haveAccount": {
     "defaultMessage": "Already have an account?",
     "description": "Text preceding the 'Log in' link at the top of the signup page for users who already have an account."

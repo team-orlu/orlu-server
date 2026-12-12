@@ -108,6 +108,7 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
 
     const emailInput = useRef<HTMLInputElement>(null);
     const nameInput = useRef<HTMLInputElement>(null);
+    const fullNameInput = useRef<HTMLInputElement>(null);
     const passwordInput = useRef<HTMLInputElement>(null);
 
     const isLicensed = IsLicensed === 'true';
@@ -127,6 +128,9 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
 
     const [email, setEmail] = useState(parsedEmail ?? '');
     const [name, setName] = useState(parsedUsername ?? '');
+    const presetFullName = [parsedFirstName, parsedLastName].filter(Boolean).join(' ');
+    const [fullName, setFullName] = useState(presetFullName);
+    const [fullNameError, setFullNameError] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(Boolean(inviteId));
     const [isWaiting, setIsWaiting] = useState(false);
@@ -142,8 +146,8 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
     const [submitClicked, setSubmitClicked] = useState(false);
 
     const enableExternalSignup = enableSignUpWithGitLab || enableSignUpWithOffice365 || enableSignUpWithGoogle || enableSignUpWithOpenId || enableLDAP || enableSAML;
-    const hasError = Boolean(emailError || nameError || passwordError || serverError || alertBanner);
-    const canSubmit = Boolean(email && name && password && acceptedTerms) && !hasError && !loading;
+    const hasError = Boolean(emailError || fullNameError || nameError || passwordError || serverError || alertBanner);
+    const canSubmit = Boolean(email && fullName.trim() && name && password && acceptedTerms) && !hasError && !loading;
     const passwordConfig = useSelector(getPasswordConfig);
     const {error: passwordInfo} = isValidPassword('', passwordConfig, intl);
 
@@ -359,6 +363,8 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
         if (submitClicked) {
             if (emailError && emailInput.current) {
                 emailInput.current.focus();
+            } else if (fullNameError && fullNameInput.current) {
+                fullNameInput.current.focus();
             } else if (nameError && nameInput.current) {
                 nameInput.current.focus();
             } else if (passwordError && passwordInput.current) {
@@ -366,7 +372,7 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
             }
             setSubmitClicked(false);
         }
-    }, [emailError, nameError, passwordError, submitClicked]);
+    }, [emailError, fullNameError, nameError, passwordError, submitClicked]);
 
     useEffect(() => {
         if (parsedEmail && parsedUsername) {
@@ -438,6 +444,15 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
 
         if (emailError) {
             setEmailError('');
+        }
+    };
+
+    const handleFullNameOnChange = ({target: {value}}: React.ChangeEvent<HTMLInputElement>) => {
+        setFullName(value);
+        dismissAlert();
+
+        if (fullNameError) {
+            setFullNameError('');
         }
     };
 
@@ -523,6 +538,11 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
             isValid = false;
         }
 
+        if (!fullName.trim()) {
+            setFullNameError(formatMessage({id: 'signup_user_completed.required', defaultMessage: 'This field is required'}));
+            isValid = false;
+        }
+
         const providedUsername = nameInput.current?.value.trim().toLowerCase();
 
         if (providedUsername) {
@@ -574,6 +594,7 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
 
         if (isUserValid()) {
             setNameError('');
+            setFullNameError('');
             setEmailError('');
             setPasswordError('');
             setServerError('');
@@ -583,6 +604,10 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
                 email: emailInput.current?.value.trim(),
                 username: nameInput.current?.value.trim().toLowerCase(),
                 password: passwordInput.current?.value,
+
+                // Same as profile settings: the whole name lives in first_name.
+                first_name: fullName.trim(),
+                last_name: '',
             } as UserProfile;
 
             const redirectTo = (new URLSearchParams(search)).get('redirect_to') as string;
@@ -720,14 +745,14 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
                             <h2 className='signup-body-card-title'>
                                 {getCardTitle()}
                             </h2>
-                            {(parsedFirstName || parsedLastName) && (
+                            {presetFullName && (
                                 <p
                                     className='signup-body-card-preset-name'
                                     data-testid='signup-body-card-preset-name'
                                 >
                                     {formatMessage(
                                         {id: 'signup_user_completed.presetName', defaultMessage: "You'll join as {fullName}."},
-                                        {fullName: [parsedFirstName, parsedLastName].filter(Boolean).join(' ')},
+                                        {fullName: presetFullName},
                                     )}
                                 </p>
                             )}
@@ -759,6 +784,25 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
                                         customMessage={emailCustomLabelForInput}
                                     />
                                     <Input
+                                        ref={fullNameInput}
+                                        name='fullName'
+                                        className='signup-body-card-form-full-name-input'
+                                        type='text'
+                                        inputSize={SIZE.LARGE}
+                                        value={fullName}
+                                        onChange={handleFullNameOnChange}
+                                        placeholder={formatMessage({
+                                            id: 'signup_user_completed.fullName',
+                                            defaultMessage: 'Full name',
+                                        })}
+                                        maxLength={Constants.MAX_FIRSTNAME_LENGTH}
+
+                                        // A name pre-set by the inviter wins on the server, so it is not editable here.
+                                        disabled={isWaiting || Boolean(presetFullName)}
+                                        autoFocus={Boolean(parsedEmail) && !presetFullName}
+                                        customMessage={fullNameError ? {type: ItemStatus.ERROR, value: fullNameError} : null}
+                                    />
+                                    <Input
                                         ref={nameInput}
                                         name='name'
                                         className='signup-body-card-form-name-input'
@@ -771,7 +815,7 @@ const Signup = ({onCustomizeHeader}: SignupProps) => {
                                             defaultMessage: 'Choose a Username',
                                         })}
                                         disabled={isWaiting || Boolean(parsedUsername)}
-                                        autoFocus={Boolean(parsedEmail) && !parsedUsername}
+                                        autoFocus={Boolean(parsedEmail) && Boolean(presetFullName) && !parsedUsername}
                                         customMessage={getUsernameCustomMessage()}
                                     />
                                     <PasswordInput

@@ -26,6 +26,7 @@ function signupWithEmail(name, pw) {
     cy.get('#input_email').type('unique.' + uniqueUserId + '@sample.orlu.example.com');
 
     // # Type 'unique-1' for username
+    cy.get('#input_fullName').type('Test User');
     cy.get('#input_name').type(name);
 
     // # Type 'unique1pw' for password

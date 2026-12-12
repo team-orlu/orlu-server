@@ -219,6 +219,35 @@ exports[`components/signup/Signup should match snapshot for all signup options e
                 class="Input_container"
               >
                 <div
+                  class="Input_fieldset signup-body-card-form-full-name-input"
+                  data-testid="input-wrapper"
+                >
+                  <label
+                    class="Input_legend"
+                    for="input_fullName"
+                  >
+                                            
+                  </label>
+                  <div
+                    class="Input_wrapper"
+                  >
+                    <input
+                      aria-label="Full name"
+                      class="Input form-control large"
+                      id="input_fullName"
+                      maxlength="64"
+                      name="fullName"
+                      placeholder="Full name"
+                      type="text"
+                      value=""
+                    />
+                  </div>
+                </div>
+              </div>
+              <div
+                class="Input_container"
+              >
+                <div
                   class="Input_fieldset signup-body-card-form-name-input"
                   data-testid="input-wrapper"
                 >
@@ -503,6 +532,35 @@ exports[`components/signup/Signup should match snapshot for all signup options e
                       class="Input form-control large Input__focus"
                       id="input_email"
                       name="email"
+                      type="text"
+                      value=""
+                    />
+                  </div>
+                </div>
+              </div>
+              <div
+                class="Input_container"
+              >
+                <div
+                  class="Input_fieldset signup-body-card-form-full-name-input"
+                  data-testid="input-wrapper"
+                >
+                  <label
+                    class="Input_legend"
+                    for="input_fullName"
+                  >
+                                            
+                  </label>
+                  <div
+                    class="Input_wrapper"
+                  >
+                    <input
+                      aria-label="Full name"
+                      class="Input form-control large"
+                      id="input_fullName"
+                      maxlength="64"
+                      name="fullName"
+                      placeholder="Full name"
                       type="text"
                       value=""
                     />

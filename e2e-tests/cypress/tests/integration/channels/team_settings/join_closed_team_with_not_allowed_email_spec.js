@@ -84,6 +84,7 @@ describe('Team Settings', () => {
 
             // # Type email, username and password
             cy.get('#input_email').should('be.visible').type(email);
+            cy.get('#input_fullName').type('Test User');
             cy.get('#input_name').type(username);
             cy.get('#input_password-input').type(password);
 

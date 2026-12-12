@@ -127,6 +127,7 @@ describe('Signup Email page', () => {
     it('should enable submit button when terms checkbox is checked', () => {
         // # Fill in valid form data
         cy.get('#input_email').type('test@example.com');
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').type('testuser');
         cy.get('#input_password-input').type('validPassword123');
 

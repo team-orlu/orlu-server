@@ -68,6 +68,7 @@ describe('Onboarding', () => {
         const user = generateRandomUser();
         const {username, email, password} = user;
         cy.get('#input_email', {timeout: TIMEOUTS.HALF_MIN}).should('be.visible').type(email);
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').should('be.visible').type(username);
         cy.get('#input_password-input').should('be.visible').type(password);
 

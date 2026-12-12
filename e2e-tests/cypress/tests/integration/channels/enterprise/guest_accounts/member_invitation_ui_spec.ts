@@ -104,6 +104,7 @@ describe('Guest Account - Member Invitation Flow', () => {
         const username = `temp-${getRandomId()}`;
         const email = `${username}@orlu.example.com`;
         cy.get('#input_email').type(email);
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').type(username);
         cy.get('#input_password-input').type(newTestPassword());
         cy.findByText('Create account').click();

@@ -145,6 +145,7 @@ describe('Guest Accounts', () => {
         });
 
         // # Create an account with Email and Password.
+        cy.get('#input_fullName').type('Test User');
         cy.get('#input_name').type(username);
         cy.get('#input_password-input').type(username);
         cy.findByText('Create account').click();

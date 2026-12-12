@@ -15,6 +15,7 @@ export default class SignupPage {
     readonly subtitle;
     readonly bodyCard;
     readonly emailInput;
+    readonly fullNameInput;
     readonly usernameInput;
     readonly passwordInput;
     readonly passwordToggleButton;
@@ -48,6 +49,7 @@ export default class SignupPage {
         this.bodyCard = page.getByTestId('signup-body-card');
         this.loginLink = page.getByText('Log in');
         this.emailInput = page.locator('#input_email');
+        this.fullNameInput = page.locator('#input_fullName');
         this.usernameInput = page.locator('#input_name');
         this.passwordInput = page.locator('#input_password-input');
         this.passwordToggleButton = page.locator('#password_toggle');
@@ -97,8 +99,9 @@ export default class SignupPage {
         await this.page.goto(url);
     }
 
-    async create(user: {email: string; username: string; password: string}, waitForRedirect = true) {
+    async create(user: {email: string; username: string; password: string; fullName?: string}, waitForRedirect = true) {
         await this.emailInput.fill(user.email);
+        await this.fullNameInput.fill(user.fullName ?? user.username);
         await this.usernameInput.fill(user.username);
         await this.passwordInput.fill(user.password);
         await this.termsAndPrivacyCheckBox.check();
@@ -110,6 +113,10 @@ export default class SignupPage {
     }
 
     async createInvitedUser(password: string) {
+        // The inviter may have pre-set the name, which locks the field.
+        if (await this.fullNameInput.isEnabled()) {
+            await this.fullNameInput.fill('Test User');
+        }
         await this.passwordInput.fill(password);
         await this.termsAndPrivacyCheckBox.check();
         await this.createAccountButton.click();
