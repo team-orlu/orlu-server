@@ -18,7 +18,7 @@ import (
 type SqlOrluPluginStore struct{ *SqlStore }
 
 const (
-	orluPluginFields   = "id,manifestid,manifest,status,secret,botuserid,creatorid,createat,updateat,failingsince"
+	orluPluginFields   = "id,manifestid,manifesturl,manifest,status,secret,botuserid,creatorid,createat,updateat,failingsince"
 	orluDeliveryFields = "id,pluginid,payload,attempts,nextattemptat,status,createat,updateat"
 )
 
@@ -26,6 +26,7 @@ const (
 type orluPluginRow struct {
 	Id           string
 	ManifestId   string
+	ManifestURL  string
 	Manifest     []byte
 	Status       string
 	Secret       string
@@ -37,7 +38,7 @@ type orluPluginRow struct {
 }
 
 func (r *orluPluginRow) toModel() (*model.OrluPlugin, error) {
-	p := &model.OrluPlugin{Id: r.Id, ManifestId: r.ManifestId, Status: r.Status, Secret: r.Secret, BotUserId: r.BotUserId,
+	p := &model.OrluPlugin{Id: r.Id, ManifestId: r.ManifestId, ManifestURL: r.ManifestURL, Status: r.Status, Secret: r.Secret, BotUserId: r.BotUserId,
 		CreatorId: r.CreatorId, CreateAt: r.CreateAt, UpdateAt: r.UpdateAt, FailingSince: r.FailingSince}
 	if err := json.Unmarshal(r.Manifest, &p.Manifest); err != nil {
 		return nil, err
@@ -77,8 +78,8 @@ func (s *SqlOrluPluginStore) Save(r request.CTX, p *model.OrluPlugin) (*model.Or
 		return nil, err
 	}
 	_, err = s.GetMaster().DB().ExecContext(r.Context(),
-		"INSERT INTO orluplugins("+orluPluginFields+") VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-		p.Id, p.ManifestId, manifest, p.Status, p.Secret, p.BotUserId, p.CreatorId, p.CreateAt, p.UpdateAt, p.FailingSince)
+		"INSERT INTO orluplugins("+orluPluginFields+") VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+		p.Id, p.ManifestId, p.ManifestURL, manifest, p.Status, p.Secret, p.BotUserId, p.CreatorId, p.CreateAt, p.UpdateAt, p.FailingSince)
 	if err != nil {
 		return nil, orluPluginConflict(err)
 	}
@@ -92,8 +93,8 @@ func (s *SqlOrluPluginStore) Update(r request.CTX, p *model.OrluPlugin) (*model.
 	}
 	p.UpdateAt = model.GetMillis()
 	res, err := s.GetMaster().DB().ExecContext(r.Context(),
-		"UPDATE orluplugins SET manifestid=$2,manifest=$3,status=$4,secret=$5,botuserid=$6,updateat=$7,failingsince=$8 WHERE id=$1",
-		p.Id, p.ManifestId, manifest, p.Status, p.Secret, p.BotUserId, p.UpdateAt, p.FailingSince)
+		"UPDATE orluplugins SET manifestid=$2,manifest=$3,status=$4,secret=$5,botuserid=$6,updateat=$7,failingsince=$8,manifesturl=$9 WHERE id=$1",
+		p.Id, p.ManifestId, manifest, p.Status, p.Secret, p.BotUserId, p.UpdateAt, p.FailingSince, p.ManifestURL)
 	if err != nil {
 		return nil, orluPluginConflict(err)
 	}

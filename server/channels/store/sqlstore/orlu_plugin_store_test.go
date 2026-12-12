@@ -22,12 +22,13 @@ func TestOrluPluginStore(t *testing.T) {
 	newPlugin := func() *model.OrluPlugin {
 		mid := "com.test" + model.NewId()[:8] + ".plugin"
 		p, err := ps.Save(r, &model.OrluPlugin{
-			ManifestId: mid,
-			Manifest:   model.OrluPluginManifest{Id: mid, Name: "Test", Version: "1.0.0", RootURL: "https://example.com", Permissions: []string{}, Events: []string{"settings_changed"}},
-			Status:     model.OrluPluginStatusEnabled,
-			Secret:     "s3cret",
-			BotUserId:  model.NewId(),
-			CreatorId:  model.NewId(),
+			ManifestId:  mid,
+			ManifestURL: "https://example.com/manifest.json",
+			Manifest:    model.OrluPluginManifest{Id: mid, Name: "Test", Version: "1.0.0", RootURL: "https://example.com", Permissions: []string{}, Events: []string{"settings_changed"}},
+			Status:      model.OrluPluginStatusEnabled,
+			Secret:      "s3cret",
+			BotUserId:   model.NewId(),
+			CreatorId:   model.NewId(),
 		})
 		require.NoError(t, err)
 		return p
@@ -56,6 +57,7 @@ func TestOrluPluginStore(t *testing.T) {
 			require.Equal(t, p.Id, g.Id, name)
 			require.Equal(t, "s3cret", g.Secret, name)
 			require.Equal(t, p.Manifest, g.Manifest, name)
+			require.Equal(t, "https://example.com/manifest.json", g.ManifestURL, name)
 		}
 
 		dup := *p

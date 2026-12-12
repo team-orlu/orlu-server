@@ -1,0 +1,1 @@
+ALTER TABLE OrluPlugins DROP COLUMN IF EXISTS ManifestURL;

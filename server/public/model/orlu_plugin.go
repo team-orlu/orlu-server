@@ -196,6 +196,7 @@ func (m *OrluPluginManifest) ExpandsAccess(newer *OrluPluginManifest) bool {
 type OrluPlugin struct {
 	Id           string             `json:"id"`
 	ManifestId   string             `json:"manifest_id"`
+	ManifestURL  string             `json:"manifest_url"`
 	Manifest     OrluPluginManifest `json:"manifest"`
 	Status       string             `json:"status"`
 	Secret       string             `json:"-"`
