@@ -4786,28 +4786,15 @@
                 </g>
             </g>
             <g class="LoadingAnimation__compass">
-                <g
-                    class="LoadingAnimation__compass-base-container"
-                    mask="url(#LoadingAnimation__base-wipe-mask)"
-                >
-                    <circle
-                        class="LoadingAnimation__compass-base"
-                        r="52"
-                        cx="52"
-                        cy="52"
-                        fill="currentColor"
-                    />
-                    <text
-                        x="52"
-                        y="52"
-                        text-anchor="middle"
-                        dominant-baseline="central"
-                        font-family="Metropolis, 'Open Sans', sans-serif"
-                        font-size="34"
-                        font-weight="700"
-                        style="fill: var(--background-color, #fff)"
-                    >orlu</text>
-                </g>
+                <!-- 오를루 무한대 마크 (메뉴 막대 아이콘과 같은 모양). 지우기 마스크 밖에 두어 스피너 안에 계속 보인다 -->
+                <path
+                    class="LoadingAnimation__logo"
+                    d="M44.57 60.95L59.43 43.05A14 14 0 1 1 59.43 60.95L44.57 43.05A14 14 0 1 0 44.57 60.95Z"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="12"
+                    stroke-linejoin="round"
+                />
                 <g class="LoadingAnimation__compass-needle-container">
                     <g class="LoadingAnimation__compass-needle">
                         <g transform="translate(54,46)">
