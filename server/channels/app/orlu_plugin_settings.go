@@ -142,14 +142,18 @@ func (a *App) GetEffectiveOrluPluginSettings(rctx request.CTX, pluginID, teamID 
 	return out, nil
 }
 
-// deleteOrluPluginRetypedSecrets deletes, at every layer, the stored values of keys that were secret in oldM and
-// have another type in newM, so they are never shown unmasked. Each affected layer gets a settings_changed event.
-// Keys removed from newM keep their rows.
-func (a *App) deleteOrluPluginRetypedSecrets(rctx request.CTX, pluginID string, oldM, newM *model.OrluPluginManifest) *model.AppError {
+// deleteOrluPluginStaleSecrets deletes, at every layer, the stored values of keys that were secret in oldM and
+// have another type in newM or are gone from it, so they are never shown unmasked, not even when a later manifest
+// adds the key back with another type. Each affected layer gets a settings_changed event. Other removed keys keep
+// their rows.
+func (a *App) deleteOrluPluginStaleSecrets(rctx request.CTX, pluginID string, oldM, newM *model.OrluPluginManifest) *model.AppError {
 	var keys []string
-	for _, d := range newM.Settings {
-		if i := slices.IndexFunc(oldM.Settings, func(o model.OrluPluginSettingDef) bool { return o.Key == d.Key }); i >= 0 && oldM.Settings[i].Type == "secret" && d.Type != "secret" {
-			keys = append(keys, d.Key)
+	for _, o := range oldM.Settings {
+		if o.Type != "secret" {
+			continue
+		}
+		if i := slices.IndexFunc(newM.Settings, func(d model.OrluPluginSettingDef) bool { return d.Key == o.Key }); i < 0 || newM.Settings[i].Type != "secret" {
+			keys = append(keys, o.Key)
 		}
 	}
 	if len(keys) == 0 {
@@ -157,7 +161,7 @@ func (a *App) deleteOrluPluginRetypedSecrets(rctx request.CTX, pluginID string, 
 	}
 	deleted, err := a.Srv().Store().OrluPlugin().DeleteSettingsKeys(rctx, pluginID, keys)
 	if err != nil {
-		return orluPluginStoreError("deleteOrluPluginRetypedSecrets", err)
+		return orluPluginStoreError("deleteOrluPluginStaleSecrets", err)
 	}
 	for teamID, ks := range deleted {
 		slices.Sort(ks)

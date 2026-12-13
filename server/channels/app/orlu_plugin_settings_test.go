@@ -229,6 +229,50 @@ func TestOrluPluginSettingsRetypedSecretDeleted(t *testing.T) {
 	assert.ElementsMatch(t, []string{"", team.Id}, teams)
 }
 
+// Not parallel: it counts queued settings_changed rows, which other delivery tests clear.
+func TestOrluPluginSettingsRemovedSecretDeleted(t *testing.T) {
+	th := setupOrluPluginHTTP(t)
+	tp, p, team := installOrluSettingsTestPlugin(t, th)
+
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, "", orluSettingsPatch("token", "server-secret", "org", "server-org")))
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, team.Id, orluSettingsPatch("token", "team-secret", "color", "red")))
+	require.Eventually(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) == 2 }, 5*time.Second, 20*time.Millisecond)
+
+	refresh := func(f func(tp *orluTestPlugin)) {
+		tp.set(f)
+		_, _, appErr := th.App.RefreshOrluPlugin(th.Context, p.Id, false)
+		require.Nil(t, appErr)
+	}
+	refresh(func(tp *orluTestPlugin) { tp.manifest.Settings = tp.manifest.Settings[:2] }) // drops color and token
+
+	for _, layer := range []string{"", team.Id} {
+		stored, err := th.App.Srv().Store().OrluPlugin().GetSettings(th.Context, p.Id, layer)
+		require.NoError(t, err)
+		assert.NotContains(t, stored, "token", "a removed secret's row is deleted")
+	}
+	stored, err := th.App.Srv().Store().OrluPlugin().GetSettings(th.Context, p.Id, team.Id)
+	require.NoError(t, err)
+	assert.Equal(t, "red", stored["color"], "a removed non-secret key keeps its row")
+
+	require.Eventually(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) == 4 }, 5*time.Second, 20*time.Millisecond)
+	teams := []string{}
+	for _, ev := range orluTestSettingsEvents(t, th, p.Id)[2:] {
+		assert.Equal(t, map[string]any{"keys": []any{"token"}}, ev.Data)
+		teams = append(teams, ev.TeamId)
+	}
+	assert.ElementsMatch(t, []string{"", team.Id}, teams)
+
+	// Added back as plain text, the key must not show the old secret.
+	refresh(func(tp *orluTestPlugin) {
+		tp.manifest.Settings = append(tp.manifest.Settings, model.OrluPluginSettingDef{Key: "token", Type: "text", Label: "Token"})
+	})
+	for _, layer := range []string{"", team.Id} {
+		view, appErr := th.App.GetOrluPluginSettingsView(th.Context, p.Id, layer)
+		require.Nil(t, appErr)
+		assert.NotContains(t, view, "token")
+	}
+}
+
 func TestOrluPluginSettingsInvalidStoredValueSkipped(t *testing.T) {
 	mainHelper.Parallel(t)
 	th := setupOrluPluginHTTP(t)
