@@ -9499,6 +9499,242 @@
     "defaultMessage": "Convert to OpenID Connect",
     "description": "Button in the System Console that converts the existing OAuth 2.0 configuration to OpenID Connect."
   },
+  "admin.orlu_plugins.detail.approval_needed": {
+    "defaultMessage": "The new manifest asks for more access. Nothing changes until you approve.",
+    "description": "Shown when refreshing the plugin manifest asks for more permissions, events or a new server address; the admin must approve before anything changes."
+  },
+  "admin.orlu_plugins.detail.approve": {
+    "defaultMessage": "Approve and apply",
+    "description": "Button that approves the new plugin manifest and applies it."
+  },
+  "admin.orlu_plugins.detail.back": {
+    "defaultMessage": "Back to plugins",
+    "description": "Accessible label of the back arrow in the plugin detail page header."
+  },
+  "admin.orlu_plugins.detail.cancel_refresh": {
+    "defaultMessage": "Cancel",
+    "description": "Button that dismisses the new manifest without applying it."
+  },
+  "admin.orlu_plugins.detail.connect_failed": {
+    "defaultMessage": "The plugin is installed, but orlu could not reach it. Reconnect once the plugin server is running.",
+    "description": "Hint on the plugin detail page when the install callback failed: the plugin is installed but orlu could not reach it."
+  },
+  "admin.orlu_plugins.detail.counts": {
+    "defaultMessage": "Delivered: {delivered}, failed: {failed} (last 24 hours)",
+    "description": "Event delivery counts of a plugin in the last 24 hours; {delivered} and {failed} are numbers."
+  },
+  "admin.orlu_plugins.detail.delete": {
+    "defaultMessage": "Delete",
+    "description": "Button on the plugin detail page that starts deleting the plugin; opens a confirmation."
+  },
+  "admin.orlu_plugins.detail.delete_confirm": {
+    "defaultMessage": "Delete plugin",
+    "description": "Confirm button of the delete plugin dialog."
+  },
+  "admin.orlu_plugins.detail.delete_message": {
+    "defaultMessage": "The plugin bot is deactivated and the plugin is removed. Messages the bot already sent stay. This cannot be undone.",
+    "description": "Body of the delete plugin confirmation dialog."
+  },
+  "admin.orlu_plugins.detail.delete_title": {
+    "defaultMessage": "Delete {name}?",
+    "description": "Title of the delete plugin confirmation dialog; {name} is the plugin name."
+  },
+  "admin.orlu_plugins.detail.disable": {
+    "defaultMessage": "Disable",
+    "description": "Button that turns a plugin off (its bot is deactivated and events stop)."
+  },
+  "admin.orlu_plugins.detail.enable": {
+    "defaultMessage": "Enable",
+    "description": "Button that turns a disabled plugin back on."
+  },
+  "admin.orlu_plugins.detail.error": {
+    "defaultMessage": "Could not complete the request.",
+    "description": "Generic error shown on the plugin detail page when a request fails without a server message."
+  },
+  "admin.orlu_plugins.detail.new_event": {
+    "defaultMessage": "New event: {event}",
+    "description": "Line in the approval notice for a plugin manifest refresh; {event} is an event id such as post_created."
+  },
+  "admin.orlu_plugins.detail.new_permission": {
+    "defaultMessage": "New permission: {permission}",
+    "description": "Line in the approval notice for a plugin manifest refresh; {permission} is a permission name."
+  },
+  "admin.orlu_plugins.detail.new_root_url": {
+    "defaultMessage": "New plugin server: {url} (was {oldUrl})",
+    "description": "Line in the approval notice when the new manifest points to another plugin server; {url} is the new address, {oldUrl} the current one."
+  },
+  "admin.orlu_plugins.detail.reconnect": {
+    "defaultMessage": "Reconnect",
+    "description": "Button that makes orlu send the install request to the plugin again."
+  },
+  "admin.orlu_plugins.detail.refresh": {
+    "defaultMessage": "Refresh manifest",
+    "description": "Button that fetches the plugin manifest again."
+  },
+  "admin.orlu_plugins.detail.save_teams": {
+    "defaultMessage": "Save teams",
+    "description": "Button that saves which teams the plugin bot belongs to."
+  },
+  "admin.orlu_plugins.detail.server_defaults": {
+    "defaultMessage": "Server defaults",
+    "description": "Heading and group label of the server-wide default plugin settings."
+  },
+  "admin.orlu_plugins.detail.settings": {
+    "defaultMessage": "Settings",
+    "description": "Heading of the plugin settings area on the plugin detail page."
+  },
+  "admin.orlu_plugins.detail.status": {
+    "defaultMessage": "Status: {status}",
+    "description": "Status line on the plugin detail page; {status} is the status label such as Enabled."
+  },
+  "admin.orlu_plugins.detail.team_settings": {
+    "defaultMessage": "Team settings",
+    "description": "Label of the team picker that chooses which team plugin settings to edit, and group label of that form."
+  },
+  "admin.orlu_plugins.detail.teams": {
+    "defaultMessage": "Teams",
+    "description": "Heading of the list of teams the plugin bot belongs to."
+  },
+  "admin.orlu_plugins.detail.unresponsive": {
+    "defaultMessage": "The plugin has not answered for 24 hours. Check the plugin server, or reconnect.",
+    "description": "Hint on the plugin detail page when the plugin did not answer for 24 hours."
+  },
+  "admin.orlu_plugins.info.commands": {
+    "defaultMessage": "Slash commands",
+    "description": "Heading of the list of slash commands a plugin registers."
+  },
+  "admin.orlu_plugins.info.events": {
+    "defaultMessage": "Events",
+    "description": "Heading of the list of events a plugin receives."
+  },
+  "admin.orlu_plugins.info.none": {
+    "defaultMessage": "None",
+    "description": "Shown in a plugin info list that has no entries."
+  },
+  "admin.orlu_plugins.info.permissions": {
+    "defaultMessage": "Permissions",
+    "description": "Heading of the list of permissions a plugin requests."
+  },
+  "admin.orlu_plugins.info.root_url": {
+    "defaultMessage": "Plugin server: {url}",
+    "description": "Address of the plugin server; {url} is the URL."
+  },
+  "admin.orlu_plugins.install.confirm": {
+    "defaultMessage": "Install",
+    "description": "Confirm button of the install plugin dialog."
+  },
+  "admin.orlu_plugins.install.error": {
+    "defaultMessage": "Could not complete the request.",
+    "description": "Generic error in the install plugin dialog when no server message is available."
+  },
+  "admin.orlu_plugins.install.manifest_url": {
+    "defaultMessage": "Manifest URL",
+    "description": "Label of the field where the admin enters the plugin manifest URL."
+  },
+  "admin.orlu_plugins.install.preview": {
+    "defaultMessage": "Preview",
+    "description": "Button that fetches the manifest and shows what the plugin asks for, before installing."
+  },
+  "admin.orlu_plugins.install.teams": {
+    "defaultMessage": "Teams to add the plugin bot to",
+    "description": "Legend of the team checkboxes in the install dialog: teams the plugin bot is added to."
+  },
+  "admin.orlu_plugins.install.title": {
+    "defaultMessage": "Install plugin",
+    "description": "Title of the install plugin dialog."
+  },
+  "admin.orlu_plugins.list.delivered": {
+    "defaultMessage": "Delivered (24 hours)",
+    "description": "Column header: events delivered to the plugin in the last 24 hours."
+  },
+  "admin.orlu_plugins.list.empty": {
+    "defaultMessage": "No plugins are installed.",
+    "description": "Shown on the plugin list when no plugin is installed."
+  },
+  "admin.orlu_plugins.list.error": {
+    "defaultMessage": "Could not load the plugins.",
+    "description": "Error on the plugin list when loading fails without a server message."
+  },
+  "admin.orlu_plugins.list.failed": {
+    "defaultMessage": "Failed (24 hours)",
+    "description": "Column header: events that failed to reach the plugin in the last 24 hours."
+  },
+  "admin.orlu_plugins.list.install": {
+    "defaultMessage": "Install plugin",
+    "description": "Button on the plugin list that opens the install dialog."
+  },
+  "admin.orlu_plugins.list.name": {
+    "defaultMessage": "Plugin",
+    "description": "Column header: plugin name."
+  },
+  "admin.orlu_plugins.list.not_connected": {
+    "defaultMessage": "{name} is installed but not connected. Start the plugin server, then open the plugin and choose Reconnect.",
+    "description": "Notice after installing a plugin whose install callback failed; {name} is the plugin name."
+  },
+  "admin.orlu_plugins.list.status": {
+    "defaultMessage": "Status",
+    "description": "Column header: plugin status."
+  },
+  "admin.orlu_plugins.list.title": {
+    "defaultMessage": "Plugins",
+    "description": "Title of the System Console plugin list page."
+  },
+  "admin.orlu_plugins.list.version": {
+    "defaultMessage": "Version",
+    "description": "Column header: plugin version."
+  },
+  "admin.orlu_plugins.permission.post_messages": {
+    "defaultMessage": "Post messages",
+    "description": "Label of the plugin permission to post messages."
+  },
+  "admin.orlu_plugins.permission.read_channel_events": {
+    "defaultMessage": "Read channel events (messages, reactions)",
+    "description": "Label of the plugin permission to read channel events."
+  },
+  "admin.orlu_plugins.permission.read_membership_events": {
+    "defaultMessage": "Read membership events (joins, leaves)",
+    "description": "Label of the plugin permission to read membership events."
+  },
+  "admin.orlu_plugins.settings.change_secret": {
+    "defaultMessage": "Change",
+    "description": "Button next to a configured secret plugin setting; lets the admin type a new value."
+  },
+  "admin.orlu_plugins.settings.configured": {
+    "defaultMessage": "Configured",
+    "description": "Shown instead of the value of a secret plugin setting that already has a value; the value itself is never shown."
+  },
+  "admin.orlu_plugins.settings.inherited": {
+    "defaultMessage": "Using the server default",
+    "description": "Hint under a team plugin setting that has no value of its own and uses the server default."
+  },
+  "admin.orlu_plugins.settings.reset": {
+    "defaultMessage": "Use default",
+    "description": "Button that removes the stored value of a toggle plugin setting so the default applies again."
+  },
+  "admin.orlu_plugins.settings.save": {
+    "defaultMessage": "Save",
+    "description": "Button that saves the plugin settings form."
+  },
+  "admin.orlu_plugins.settings.save_error": {
+    "defaultMessage": "Could not save the settings.",
+    "description": "Error when saving plugin settings fails without a server message."
+  },
+  "admin.orlu_plugins.status.connect_failed": {
+    "defaultMessage": "Installed, not connected",
+    "description": "Plugin status: installed, but the install callback to the plugin server failed."
+  },
+  "admin.orlu_plugins.status.disabled": {
+    "defaultMessage": "Disabled",
+    "description": "Plugin status: turned off."
+  },
+  "admin.orlu_plugins.status.enabled": {
+    "defaultMessage": "Enabled",
+    "description": "Plugin status: turned on and working."
+  },
+  "admin.orlu_plugins.status.unresponsive": {
+    "defaultMessage": "Not responding",
+    "description": "Plugin status: the plugin server has not answered for 24 hours."
+  },
   "admin.password.enableForgotLink.description": {
     "defaultMessage": "When true, “Forgot password” link appears on the orlu login page, which allows users to reset their password. When false, the link is hidden from users. This link can be customized to redirect to a URL of your choice from <a>Site Configuration > Customization.</a>",
     "description": "Admin console help text for the Enable Forgot Password Link toggle; <a></a> wraps a link to the Site Configuration > Customization page."
@@ -13294,6 +13530,10 @@
   "admin.sidebar.openid": {
     "defaultMessage": "OpenID Connect",
     "description": "Navigation item in the System Console sidebar under Authentication; 'OpenID Connect' is a protocol name, should not be translated; compact space."
+  },
+  "admin.sidebar.orlu_plugins": {
+    "defaultMessage": "Plugins",
+    "description": "Navigation item in the System Console sidebar; opens the plugin management page under Integrations."
   },
   "admin.sidebar.password": {
     "defaultMessage": "Password",

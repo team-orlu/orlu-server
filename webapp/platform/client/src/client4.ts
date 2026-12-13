@@ -105,6 +105,7 @@ import type {
 import type {Job, JobType, JobTypeBase} from '@orlu/types/jobs';
 import type {ServerLimits} from '@orlu/types/limits';
 import type {MfaSecret} from '@orlu/types/mfa';
+import type {OrluPlugin, OrluPluginManifest, OrluPluginRefreshResponse, OrluPluginSettingsView, OrluTeamPlugin} from '@orlu/types/orlu_plugins';
 import type {Post, PostList, PostSearchResults, PostsUsageResponse, TeamsUsageResponse, PaginatedPostList, FilesUsageResponse, PostAcknowledgement, PostAnalytics, PostInfo} from '@orlu/types/posts';
 import type {PreferenceType} from '@orlu/types/preferences';
 import type {ProductNotices} from '@orlu/types/product_notices';
@@ -3016,6 +3017,70 @@ export default class Client4 {
     private huddleRoute(huddleId: string) {
         return `${this.getBaseRoute()}/huddles/${encodeURIComponent(huddleId)}`;
     }
+
+    // Orlu plugin routes
+
+    private orluPluginsRoute(pluginId?: string) {
+        return `${this.getBaseRoute()}/orlu-plugins${pluginId ? `/${encodeURIComponent(pluginId)}` : ''}`;
+    }
+
+    private orluPluginSettingsRoute(pluginId: string, teamId?: string) {
+        return `${this.orluPluginsRoute(pluginId)}/settings${teamId ? `/teams/${encodeURIComponent(teamId)}` : ''}`;
+    }
+
+    previewOrluPlugin = (manifestUrl: string) => {
+        return this.doFetch<OrluPluginManifest>(`${this.orluPluginsRoute()}/preview`, {method: 'post', body: JSON.stringify({manifest_url: manifestUrl})});
+    };
+
+    installOrluPlugin = (manifestUrl: string, teamIds: string[]) => {
+        return this.doFetch<OrluPlugin>(this.orluPluginsRoute(), {method: 'post', body: JSON.stringify({manifest_url: manifestUrl, team_ids: teamIds})});
+    };
+
+    getOrluPlugins = () => {
+        return this.doFetch<OrluPlugin[]>(this.orluPluginsRoute(), {method: 'get'});
+    };
+
+    getOrluPlugin = (pluginId: string) => {
+        return this.doFetch<OrluPlugin>(this.orluPluginsRoute(pluginId), {method: 'get'});
+    };
+
+    enableOrluPlugin = (pluginId: string) => {
+        return this.doFetch<OrluPlugin>(`${this.orluPluginsRoute(pluginId)}/enable`, {method: 'post'});
+    };
+
+    disableOrluPlugin = (pluginId: string) => {
+        return this.doFetch<OrluPlugin>(`${this.orluPluginsRoute(pluginId)}/disable`, {method: 'post'});
+    };
+
+    reconnectOrluPlugin = (pluginId: string) => {
+        return this.doFetch<OrluPlugin>(`${this.orluPluginsRoute(pluginId)}/reconnect`, {method: 'post'});
+    };
+
+    refreshOrluPlugin = (pluginId: string, approve = false) => {
+        return this.doFetch<OrluPluginRefreshResponse>(`${this.orluPluginsRoute(pluginId)}/refresh${buildQueryString({approve: approve || undefined})}`, {method: 'post'});
+    };
+
+    deleteOrluPlugin = (pluginId: string) => {
+        return this.doFetch<StatusOK>(this.orluPluginsRoute(pluginId), {method: 'delete'});
+    };
+
+    setOrluPluginTeams = (pluginId: string, teamIds: string[]) => {
+        return this.doFetch<StatusOK>(`${this.orluPluginsRoute(pluginId)}/teams`, {method: 'put', body: JSON.stringify({team_ids: teamIds})});
+    };
+
+    // teamId empty: the server default layer.
+    getOrluPluginSettings = (pluginId: string, teamId?: string) => {
+        return this.doFetch<OrluPluginSettingsView>(this.orluPluginSettingsRoute(pluginId, teamId), {method: 'get'});
+    };
+
+    // A null value deletes the key; a missing key stays as is.
+    updateOrluPluginSettings = (pluginId: string, patch: Record<string, string | null>, teamId?: string) => {
+        return this.doFetch<OrluPluginSettingsView>(this.orluPluginSettingsRoute(pluginId, teamId), {method: 'put', body: JSON.stringify(patch)});
+    };
+
+    getTeamOrluPlugins = (teamId: string) => {
+        return this.doFetch<OrluTeamPlugin[]>(`${this.getTeamRoute(teamId)}/orlu-plugins`, {method: 'get'});
+    };
 
     // Basic safety routes
 
