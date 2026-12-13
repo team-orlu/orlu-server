@@ -74,7 +74,6 @@ type postActionSetup struct {
 	ephemeralInteractive bool
 	ephemeralChannelID   string
 	ephemeralRootPostID  string
-	ephemeralSetUserID   bool
 }
 
 func (a *App) resolvePostActionSetup(
@@ -277,7 +276,6 @@ func (a *App) setupFromLegacyCookie(
 		ephemeralInteractive: ephemeral,
 		ephemeralChannelID:   cookie.ChannelId,
 		ephemeralRootPostID:  cookie.RootPostId,
-		ephemeralSetUserID:   true,
 	}
 	return setup, "", nil
 }
@@ -503,7 +501,9 @@ func (a *App) applyPostActionUpdate(
 		if update.RootId == "" && setup.ephemeralRootPostID != "" && setup.ephemeralRootPostID != postID {
 			update.RootId = setup.ephemeralRootPostID
 		}
-		if setup.ephemeralSetUserID && update.UserId == "" {
+		// The integration's user_id is ignored: the cookie author decides who signs the next click.
+		update.UserId = setup.postUserID
+		if update.UserId == "" {
 			update.UserId = userID
 		}
 		_, _, err := a.updateEphemeralPostChecked(rctx, userID, update)

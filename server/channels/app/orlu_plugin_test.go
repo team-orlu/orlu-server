@@ -34,6 +34,7 @@ type orluTestPlugin struct {
 	commandReply   string
 	commands       []orluTestEventRequest
 	actions        []orluTestEventRequest
+	actionReply    string
 }
 
 type orluTestEventRequest struct {
@@ -42,7 +43,7 @@ type orluTestEventRequest struct {
 }
 
 func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlugin {
-	tp := &orluTestPlugin{installStatus: http.StatusOK, eventsStatus: http.StatusOK, commandStatus: http.StatusOK, commandReply: "{}"}
+	tp := &orluTestPlugin{installStatus: http.StatusOK, eventsStatus: http.StatusOK, commandStatus: http.StatusOK, commandReply: "{}", actionReply: "{}"}
 	tp.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tp.mu.Lock()
 		defer tp.mu.Unlock()
@@ -72,7 +73,8 @@ func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlu
 		case "/actions":
 			body, _ := io.ReadAll(r.Body)
 			tp.actions = append(tp.actions, orluTestEventRequest{body: body, header: r.Header.Clone()})
-			_, _ = io.WriteString(w, "{}")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, tp.actionReply)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

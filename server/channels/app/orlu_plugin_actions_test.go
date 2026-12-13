@@ -425,3 +425,89 @@ func TestOrluPluginButtonEphemeralCookie(t *testing.T) {
 		requireOrluUnsigned(t, reqs[before])
 	})
 }
+
+// orluTestUpdateReply builds an action response that replaces the post with one button to url, authored by userID.
+func orluTestUpdateReply(t *testing.T, userID, url string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]any{"update": map[string]any{
+		"user_id": userID,
+		"message": "updated",
+		"props": map[string]any{model.PostPropsAttachments: []any{map[string]any{
+			"text":    "next",
+			"actions": []any{map[string]any{"id": model.NewId(), "type": model.PostActionTypeButton, "name": "next", "integration": map[string]any{"url": url}}},
+		}}},
+	}})
+	require.NoError(t, err)
+	return string(b)
+}
+
+// nextOrluEphemeralUpdate waits for the next post_edited event and returns its post with the first button's decrypted cookie.
+func nextOrluEphemeralUpdate(t *testing.T, th *TestHelper, events chan *model.WebSocketEvent) (*model.Post, *model.PostActionCookie) {
+	t.Helper()
+	select {
+	case ev := <-events:
+		postJSON, ok := ev.GetData()["post"].(string)
+		require.True(t, ok)
+		var post model.Post
+		require.NoError(t, json.Unmarshal([]byte(postJSON), &post))
+		action := post.Attachments()[0].Actions[0]
+		plain, err := model.DecryptPostActionCookie(action.Cookie, th.App.PostActionCookieSecret())
+		require.NoError(t, err)
+		legacy, _, err := model.ParseDecryptedActionCookiePayload(plain)
+		require.NoError(t, err)
+		require.NotNil(t, legacy)
+		return &post, legacy
+	case <-time.After(10 * time.Second):
+		require.FailNow(t, "no ephemeral update event")
+		return nil, nil
+	}
+}
+
+func TestOrluPluginEphemeralUpdateAuthor(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	attacker, a := installOrluActionTestPlugin(t, th)
+	victim, b := installOrluActionTestPlugin(t, th)
+
+	events, closeWS := connectFakeWebSocket(t, th, th.BasicUser.Id, "", []model.WebsocketEventType{model.WebsocketEventPostEdited})
+	defer closeWS()
+
+	t.Run("update cannot claim another plugin's bot", func(t *testing.T) {
+		attacker.set(func(tp *orluTestPlugin) {
+			tp.actionReply = orluTestUpdateReply(t, b.BotUserId, victim.server.URL+"/actions")
+		})
+		postID, actionID, cookie := sendOrluTestEphemeralButton(t, th, a.BotUserId, attacker.server.URL+"/actions")
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+
+		post, next := nextOrluEphemeralUpdate(t, th, events)
+		assert.Equal(t, a.BotUserId, post.UserId)
+		assert.Equal(t, a.BotUserId, next.UserId)
+
+		before := len(victim.actionRequests())
+		_, _, appErr = th.App.DoPostActionWithCookie(th.Context, postID, post.Attachments()[0].Actions[0].Id, th.BasicUser.Id, "", next, nil, nil, "")
+		require.Nil(t, appErr)
+		reqs := victim.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluUnsigned(t, reqs[before])
+	})
+
+	t.Run("plugin's own update keeps signing", func(t *testing.T) {
+		attacker.set(func(tp *orluTestPlugin) {
+			tp.actionReply = orluTestUpdateReply(t, "", attacker.server.URL+"/actions")
+		})
+		postID, actionID, cookie := sendOrluTestEphemeralButton(t, th, a.BotUserId, attacker.server.URL+"/actions")
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+
+		post, next := nextOrluEphemeralUpdate(t, th, events)
+		assert.Equal(t, a.BotUserId, post.UserId)
+
+		before := len(attacker.actionRequests())
+		_, _, appErr = th.App.DoPostActionWithCookie(th.Context, postID, post.Attachments()[0].Actions[0].Id, th.BasicUser.Id, "", next, nil, nil, "")
+		require.Nil(t, appErr)
+		reqs := attacker.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluSignedEvent(t, a, reqs[before])
+	})
+}
