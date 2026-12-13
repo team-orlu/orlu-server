@@ -47,6 +47,7 @@ type Store interface {
 	Status() StatusStore
 	Safety() SafetyStore
 	Huddle() HuddleStore
+	OrluPlugin() OrluPluginStore
 	AccountDeletion() AccountDeletionStore
 	AccountFileWrite() AccountFileWriteStore
 	FileInfo() FileInfoStore
@@ -137,6 +138,46 @@ type HuddleStore interface {
 	Touch(rctx request.CTX, huddleID, userID string, at int64) error
 	GetStaleParticipants(rctx request.CTX, before int64, limit int) ([]*model.HuddleParticipant, error)
 	GetEmptyActive(rctx request.CTX, before int64, limit int) ([]*model.Huddle, error)
+}
+
+type OrluPluginStore interface {
+	Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error)
+	Update(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error)
+	Get(rctx request.CTX, id string) (*model.OrluPlugin, error)
+	GetByManifestId(rctx request.CTX, manifestID string) (*model.OrluPlugin, error)
+	GetByBotUserId(rctx request.CTX, botUserID string) (*model.OrluPlugin, error)
+	GetAll(rctx request.CTX) ([]*model.OrluPlugin, error)
+	// Delete also removes the plugin's settings, deliveries and dialogs.
+	Delete(rctx request.CTX, id string) error
+	// GetSettings with an empty teamID returns the server-wide defaults.
+	GetSettings(rctx request.CTX, pluginID, teamID string) (map[string]string, error)
+	SetSettings(rctx request.CTX, pluginID, teamID string, set map[string]string, remove []string) error
+	// DeleteSettingsKeys removes keys at every layer and returns the deleted keys by team id ("" = server default).
+	DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error)
+	EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error
+	// ClaimDueDeliveries returns due pending deliveries and pushes their NextAttemptAt out by leaseMs.
+	ClaimDueDeliveries(rctx request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error)
+	MarkDelivered(rctx request.CTX, id string, now int64) error
+	ScheduleRetry(rctx request.CTX, id string, attempts int, nextAt int64) error
+	MarkFailed(rctx request.CTX, id string, now int64) error
+	DeletePendingDeliveries(rctx request.CTX, pluginID string) error
+	// RecordDeliveryFailure starts the plugin's failing streak at now unless one is running, and marks an enabled
+	// plugin unresponsive when its streak began at or before unresponsiveBefore. It reports whether this call did so.
+	// Disabled and connect_failed plugins are left alone.
+	RecordDeliveryFailure(rctx request.CTX, id string, now, unresponsiveBefore int64) (bool, error)
+	// RecordDeliverySuccess ends the plugin's failing streak and turns an unresponsive plugin back to enabled.
+	RecordDeliverySuccess(rctx request.CTX, id string) error
+	// CleanupDeliveries deletes delivered and failed rows updated before the given time.
+	CleanupDeliveries(rctx request.CTX, before int64) (int64, error)
+	// FailStaleDeliveries marks failed the pending rows created before the given time whose plugin has been failing
+	// since before it, so a dead plugin's queue stops growing. Healthy plugins' rows are never touched.
+	FailStaleDeliveries(rctx request.CTX, before int64) (int64, error)
+	CountDeliveries(rctx request.CTX, pluginID string, since int64) (delivered int64, failed int64, err error)
+	SaveDialog(rctx request.CTX, d *model.OrluPluginDialog) error
+	// GetDialog returns store.ErrNotFound for an unknown or expired dialog.
+	GetDialog(rctx request.CTX, id string, now int64) (*model.OrluPluginDialog, error)
+	// DeleteExpiredDialogs deletes dialog records that expired at or before the given time.
+	DeleteExpiredDialogs(rctx request.CTX, before int64) (int64, error)
 }
 
 type SafetyStore interface {

@@ -62,6 +62,7 @@ func cloneMmBlocksActionsPropAt(v any, depth int) any {
 // postActionSetup holds resolved state for one interactive post action before the upstream HTTP call.
 type postActionSetup struct {
 	upstreamURL          string
+	postUserID           string // post author; from the cookie for posts that are not stored
 	upstreamRequest      *model.PostActionIntegrationRequest
 	datasource           string
 	retain               map[string]any
@@ -73,7 +74,6 @@ type postActionSetup struct {
 	ephemeralInteractive bool
 	ephemeralChannelID   string
 	ephemeralRootPostID  string
-	ephemeralSetUserID   bool
 }
 
 func (a *App) resolvePostActionSetup(
@@ -106,6 +106,9 @@ func (a *App) resolvePostActionSetup(
 	}
 
 	setup, gotoURL, appErr := a.resolvePostActionSetupFromPost(post, chResult.Data, actionID, clientQuery, integrationFormat, upstreamRequest)
+	if setup != nil {
+		setup.postUserID = post.UserId
+	}
 	return a.finishPostActionSetup(setup, gotoURL, appErr, userChan)
 }
 
@@ -264,6 +267,7 @@ func (a *App) setupFromLegacyCookie(
 
 	setup := &postActionSetup{
 		upstreamURL:          cookie.Integration.URL,
+		postUserID:           a.postActionCookieAuthor(cookie.UserId),
 		upstreamRequest:      upstreamRequest,
 		datasource:           cookie.DataSource,
 		retain:               cookie.RetainProps,
@@ -272,7 +276,6 @@ func (a *App) setupFromLegacyCookie(
 		ephemeralInteractive: ephemeral,
 		ephemeralChannelID:   cookie.ChannelId,
 		ephemeralRootPostID:  cookie.RootPostId,
-		ephemeralSetUserID:   true,
 	}
 	return setup, "", nil
 }
@@ -311,6 +314,7 @@ func (a *App) setupFromMmBlocksCookie(
 
 	setup := &postActionSetup{
 		upstreamURL:          resolved.ExternalURL,
+		postUserID:           a.postActionCookieAuthor(cookie.UserId),
 		upstreamRequest:      upstreamRequest,
 		retain:               cookie.RetainProps,
 		remove:               cookie.RemoveProps,
@@ -391,6 +395,15 @@ func (a *App) resolvePostActionSetupFromPost(
 	}
 
 	return nil, "", model.NewAppError("DoPostActionWithCookie", "api.post.do_action.action_id.app_error", nil, fmt.Sprintf("integration_context=%s", integrationFormat), http.StatusBadRequest)
+}
+
+// postActionCookieAuthor returns the post author carried in an action cookie. Without a cookie secret,
+// cookies travel as plaintext the client can rewrite, so the author is not trusted then.
+func (a *App) postActionCookieAuthor(userID string) string {
+	if len(a.PostActionCookieSecret()) == 0 {
+		return ""
+	}
+	return userID
 }
 
 func fillUpstreamChannel(req *model.PostActionIntegrationRequest, channel *model.Channel, channelID string) {
@@ -488,7 +501,9 @@ func (a *App) applyPostActionUpdate(
 		if update.RootId == "" && setup.ephemeralRootPostID != "" && setup.ephemeralRootPostID != postID {
 			update.RootId = setup.ephemeralRootPostID
 		}
-		if setup.ephemeralSetUserID && update.UserId == "" {
+		// The integration's user_id is ignored: the cookie author decides who signs the next click.
+		update.UserId = setup.postUserID
+		if update.UserId == "" {
 			update.UserId = userID
 		}
 		_, _, err := a.updateEphemeralPostChecked(rctx, userID, update)

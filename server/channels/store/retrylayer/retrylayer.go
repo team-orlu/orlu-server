@@ -48,6 +48,7 @@ type RetryLayer struct {
 	LinkMetadataStore               store.LinkMetadataStore
 	NotifyAdminStore                store.NotifyAdminStore
 	OAuthStore                      store.OAuthStore
+	OrluPluginStore                 store.OrluPluginStore
 	OutgoingOAuthConnectionStore    store.OutgoingOAuthConnectionStore
 	PostStore                       store.PostStore
 	PostAcknowledgementStore        store.PostAcknowledgementStore
@@ -198,6 +199,10 @@ func (s *RetryLayer) NotifyAdmin() store.NotifyAdminStore {
 
 func (s *RetryLayer) OAuth() store.OAuthStore {
 	return s.OAuthStore
+}
+
+func (s *RetryLayer) OrluPlugin() store.OrluPluginStore {
+	return s.OrluPluginStore
 }
 
 func (s *RetryLayer) OutgoingOAuthConnection() store.OutgoingOAuthConnectionStore {
@@ -478,6 +483,11 @@ type RetryLayerNotifyAdminStore struct {
 
 type RetryLayerOAuthStore struct {
 	store.OAuthStore
+	Root *RetryLayer
+}
+
+type RetryLayerOrluPluginStore struct {
+	store.OrluPluginStore
 	Root *RetryLayer
 }
 
@@ -10315,6 +10325,510 @@ func (s *RetryLayerOAuthStore) UpdateApp(app *model.OAuthApp) (*model.OAuthApp, 
 	tries := 0
 	for {
 		result, err := s.OAuthStore.UpdateApp(app)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) ClaimDueDeliveries(rctx request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.ClaimDueDeliveries(rctx, now, limit, leaseMs)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) CleanupDeliveries(rctx request.CTX, before int64) (int64, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.CleanupDeliveries(rctx, before)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) CountDeliveries(rctx request.CTX, pluginID string, since int64) (int64, int64, error) {
+
+	tries := 0
+	for {
+		result, resultVar1, err := s.OrluPluginStore.CountDeliveries(rctx, pluginID, since)
+		if err == nil {
+			return result, resultVar1, nil
+		}
+		if !isRepeatableError(err) {
+			return result, resultVar1, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, resultVar1, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) Delete(rctx request.CTX, id string) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.Delete(rctx, id)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) DeleteExpiredDialogs(rctx request.CTX, before int64) (int64, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.DeleteExpiredDialogs(rctx, before)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pluginID string) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.DeletePendingDeliveries(rctx, pluginID)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.DeleteSettingsKeys(rctx, pluginID, keys)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.EnqueueDeliveries(rctx, ds)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) FailStaleDeliveries(rctx request.CTX, before int64) (int64, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.FailStaleDeliveries(rctx, before)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) Get(rctx request.CTX, id string) (*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.Get(rctx, id)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) GetAll(rctx request.CTX) ([]*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.GetAll(rctx)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) GetByBotUserId(rctx request.CTX, botUserID string) (*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.GetByBotUserId(rctx, botUserID)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) GetByManifestId(rctx request.CTX, manifestID string) (*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.GetByManifestId(rctx, manifestID)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) GetDialog(rctx request.CTX, id string, now int64) (*model.OrluPluginDialog, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.GetDialog(rctx, id, now)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) GetSettings(rctx request.CTX, pluginID string, teamID string) (map[string]string, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.GetSettings(rctx, pluginID, teamID)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) MarkDelivered(rctx request.CTX, id string, now int64) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.MarkDelivered(rctx, id, now)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) MarkFailed(rctx request.CTX, id string, now int64) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.MarkFailed(rctx, id, now)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) RecordDeliveryFailure(rctx request.CTX, id string, now int64, unresponsiveBefore int64) (bool, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.RecordDeliveryFailure(rctx, id, now, unresponsiveBefore)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) RecordDeliverySuccess(rctx request.CTX, id string) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.RecordDeliverySuccess(rctx, id)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.Save(rctx, p)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) SaveDialog(rctx request.CTX, d *model.OrluPluginDialog) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.SaveDialog(rctx, d)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) ScheduleRetry(rctx request.CTX, id string, attempts int, nextAt int64) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.ScheduleRetry(rctx, id, attempts, nextAt)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) SetSettings(rctx request.CTX, pluginID string, teamID string, set map[string]string, remove []string) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.SetSettings(rctx, pluginID, teamID, set, remove)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) Update(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.Update(rctx, p)
 		if err == nil {
 			return result, nil
 		}
@@ -21920,6 +22434,7 @@ func New(childStore store.Store) *RetryLayer {
 	newStore.LinkMetadataStore = &RetryLayerLinkMetadataStore{LinkMetadataStore: childStore.LinkMetadata(), Root: &newStore}
 	newStore.NotifyAdminStore = &RetryLayerNotifyAdminStore{NotifyAdminStore: childStore.NotifyAdmin(), Root: &newStore}
 	newStore.OAuthStore = &RetryLayerOAuthStore{OAuthStore: childStore.OAuth(), Root: &newStore}
+	newStore.OrluPluginStore = &RetryLayerOrluPluginStore{OrluPluginStore: childStore.OrluPlugin(), Root: &newStore}
 	newStore.OutgoingOAuthConnectionStore = &RetryLayerOutgoingOAuthConnectionStore{OutgoingOAuthConnectionStore: childStore.OutgoingOAuthConnection(), Root: &newStore}
 	newStore.PostStore = &RetryLayerPostStore{PostStore: childStore.Post(), Root: &newStore}
 	newStore.PostAcknowledgementStore = &RetryLayerPostAcknowledgementStore{PostAcknowledgementStore: childStore.PostAcknowledgement(), Root: &newStore}

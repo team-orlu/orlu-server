@@ -17,6 +17,48 @@ describe('Client4', () => {
         nock.restore();
     });
 
+    describe('orlu plugin routes', () => {
+        let client: Client4;
+
+        beforeEach(() => {
+            client = new Client4();
+            client.setUrl('http://orlu.example.com');
+        });
+
+        test('install and refresh send the manifest url, team ids and approve flag', async () => {
+            const scope = nock('http://orlu.example.com').
+                post('/api/v4/orlu-plugins', {manifest_url: 'https://p.example.com/m.json', team_ids: ['t1']}).
+                reply(201, {id: 'p1'}).
+                post('/api/v4/orlu-plugins/p1/refresh').
+                reply(200, {needs_approval: true, manifest: {}, plugin: null}).
+                post('/api/v4/orlu-plugins/p1/refresh').
+                query({approve: 'true'}).
+                reply(200, {needs_approval: false, manifest: {}, plugin: {id: 'p1'}});
+
+            await client.installOrluPlugin('https://p.example.com/m.json', ['t1']);
+            await client.refreshOrluPlugin('p1');
+            await client.refreshOrluPlugin('p1', true);
+
+            expect(scope.isDone()).toBe(true);
+        });
+
+        test('settings use the server layer path or the team layer path, and null deletes a key', async () => {
+            const scope = nock('http://orlu.example.com').
+                get('/api/v4/orlu-plugins/p1/settings').
+                reply(200, {}).
+                put('/api/v4/orlu-plugins/p1/settings/teams/t1', {channel: null, mode: 'a'}).
+                reply(200, {mode: 'a'}).
+                get('/api/v4/teams/t1/orlu-plugins').
+                reply(200, []);
+
+            await client.getOrluPluginSettings('p1');
+            await client.updateOrluPluginSettings('p1', {channel: null, mode: 'a'}, 't1');
+            await client.getTeamOrluPlugins('t1');
+
+            expect(scope.isDone()).toBe(true);
+        });
+    });
+
     describe('markAllMessagesAsRead', () => {
         let client: Client4;
 

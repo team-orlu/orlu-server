@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/team-orlu/orlu-server/server/public/model"
 	"github.com/team-orlu/orlu-server/server/public/shared/mlog"
@@ -206,7 +207,8 @@ func executeDialogAction(c *Context, w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !model.IsValidLookupURL(request.URL) {
+	// orlu-plugin-dialog:// URLs are resolved and checked by the app layer.
+	if !model.IsValidLookupURL(request.URL) && !strings.HasPrefix(request.URL, model.OrluPluginDialogURLPrefix) {
 		c.SetInvalidParam("url")
 		return
 	}
@@ -266,7 +268,7 @@ func lookupDialog(c *Context, w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Validate URL for security
-	if !model.IsValidLookupURL(lookup.URL) {
+	if !model.IsValidLookupURL(lookup.URL) && !strings.HasPrefix(lookup.URL, model.OrluPluginDialogURLPrefix) {
 		c.SetInvalidParam("url")
 		return
 	}

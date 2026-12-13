@@ -312,6 +312,18 @@ const (
 
 )
 
+// Orlu Plugins
+const (
+	AuditEventDeleteOrluPlugin         = "deleteOrluPlugin"         // uninstall Orlu plugin
+	AuditEventDisableOrluPlugin        = "disableOrluPlugin"        // disable Orlu plugin
+	AuditEventEnableOrluPlugin         = "enableOrluPlugin"         // enable Orlu plugin
+	AuditEventInstallOrluPlugin        = "installOrluPlugin"        // install Orlu plugin from a manifest URL
+	AuditEventReconnectOrluPlugin      = "reconnectOrluPlugin"      // repeat Orlu plugin install call
+	AuditEventRefreshOrluPlugin        = "refreshOrluPlugin"        // fetch Orlu plugin manifest again
+	AuditEventSetOrluPluginTeams       = "setOrluPluginTeams"       // set teams of Orlu plugin bot
+	AuditEventUpdateOrluPluginSettings = "updateOrluPluginSettings" // update Orlu plugin settings
+)
+
 // Posts
 const (
 	AuditEventCreateEphemeralPost                = "createEphemeralPost"                // create ephemeral post

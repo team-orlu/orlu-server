@@ -374,6 +374,7 @@ type PostActionCookie struct {
 	PostId      string                 `json:"post_id,omitempty"`
 	RootPostId  string                 `json:"root_post_id,omitempty"`
 	ChannelId   string                 `json:"channel_id,omitempty"`
+	UserId      string                 `json:"user_id,omitempty"` // post author, for actions on posts that are not stored
 	DataSource  string                 `json:"data_source,omitempty"`
 	Integration *PostActionIntegration `json:"integration,omitempty"`
 	RetainProps map[string]any         `json:"retain_props,omitempty"`
@@ -392,6 +393,7 @@ type MmBlocksActionCookie struct {
 	PostId      string                    `json:"post_id,omitempty"`
 	RootPostId  string                    `json:"root_post_id,omitempty"`
 	ChannelId   string                    `json:"channel_id,omitempty"`
+	UserId      string                    `json:"user_id,omitempty"` // post author, for actions on posts that are not stored
 	RetainProps map[string]any            `json:"retain_props,omitempty"`
 	RemoveProps []string                  `json:"remove_props,omitempty"`
 	Actions     map[string]map[string]any `json:"actions"`
@@ -1538,6 +1540,7 @@ func AddPostActionCookies(o *Post, secret []byte) *Post {
 			c := &PostActionCookie{
 				Type:        action.Type,
 				ChannelId:   p.ChannelId,
+				UserId:      p.UserId,
 				DataSource:  action.DataSource,
 				Integration: action.Integration,
 				RetainProps: retainProps,

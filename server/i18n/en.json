@@ -9866,6 +9866,86 @@
     "description": "API error when writing changes to a registered OAuth application fails; 'app' means OAuth application."
   },
   {
+    "id": "app.orlu_plugin.command_not_in_team",
+    "translation": "This plugin is not installed in this team.",
+    "description": "Message shown only to the user who ran a plugin's slash command in a team the plugin's bot does not belong to."
+  },
+  {
+    "id": "app.orlu_plugin.dialog_invalid.app_error",
+    "translation": "This dialog has expired or its plugin is no longer available. Open it again.",
+    "description": "API error when a user submits, looks up, or runs an action in a plugin dialog whose server-side record is unknown, older than 30 minutes, or belongs to a plugin that is turned off or removed."
+  },
+  {
+    "id": "app.orlu_plugin.enable.not_disabled.app_error",
+    "translation": "Only a plugin that is turned off can be turned on.",
+    "description": "API error when an admin tries to turn on a plugin whose status is not disabled (it is already on, failing to connect, or unresponsive)."
+  },
+  {
+    "id": "app.orlu_plugin.fetch_manifest.app_error",
+    "translation": "Could not fetch a valid plugin manifest from the given URL.",
+    "description": "API error when the plugin manifest URL is unreachable, not https, too large, not JSON, or the response is not a valid manifest."
+  },
+  {
+    "id": "app.orlu_plugin.install.duplicate.app_error",
+    "translation": "A plugin with this id is already installed.",
+    "description": "API error when installing a plugin whose manifest id is already installed on this server."
+  },
+  {
+    "id": "app.orlu_plugin.not_found.app_error",
+    "translation": "Plugin not found.",
+    "description": "API error when the requested plugin id does not exist."
+  },
+  {
+    "id": "app.orlu_plugin.reconnect.disabled.app_error",
+    "translation": "Turn the plugin on before reconnecting it.",
+    "description": "API error when an admin tries to reconnect (resend the install call to) a plugin that is turned off."
+  },
+  {
+    "id": "app.orlu_plugin.refresh.id_changed.app_error",
+    "translation": "The refreshed manifest has a different plugin id.",
+    "description": "API error when a plugin's manifest is fetched again and its id no longer matches the installed plugin."
+  },
+  {
+    "id": "app.orlu_plugin.refresh.needs_approval",
+    "translation": "The new plugin manifest asks for more permissions or events and needs approval.",
+    "description": "API error (409) when a refreshed plugin manifest requests new permissions or events; the admin must approve before it is applied."
+  },
+  {
+    "id": "app.orlu_plugin.settings.invalid_value.app_error",
+    "translation": "The value for the plugin setting \"{{.Key}}\" is not valid.",
+    "description": "API error when a plugin setting value does not match its type in the manifest: a bool must be true or false, and a select must be one of its options. {{.Key}} is the setting key."
+  },
+  {
+    "id": "app.orlu_plugin.settings.team_not_added.app_error",
+    "translation": "This plugin is not added to the team.",
+    "description": "API error when plugin settings are read or changed for a team the plugin's bot does not belong to."
+  },
+  {
+    "id": "app.orlu_plugin.settings.unknown_key.app_error",
+    "translation": "The plugin has no setting \"{{.Key}}\".",
+    "description": "API error when a plugin settings update names a key that is not in the plugin's manifest. {{.Key}} is the setting key."
+  },
+  {
+    "id": "app.orlu_plugin.store.app_error",
+    "translation": "Could not save or load the plugin.",
+    "description": "API error when a database operation on plugins fails."
+  },
+  {
+    "id": "app.orlu_plugin.teams_required.app_error",
+    "translation": "Choose at least one team for the plugin.",
+    "description": "API error when a plugin is installed or its teams are set with an empty team list."
+  },
+  {
+    "id": "app.orlu_plugin.trigger_taken.app_error",
+    "translation": "The slash command /{{.Trigger}} is already used by a built-in command or another plugin.",
+    "description": "API error when a plugin manifest declares a slash command trigger that a built-in command or another installed plugin already uses."
+  },
+  {
+    "id": "app.orlu_plugin.unresponsive_notification",
+    "translation": "The plugin **{{.Name}}** (`{{.Id}}`) has failed to accept events for 24 hours. Orlu keeps retrying and has not turned it off. Check that the plugin server is running, or disable the plugin in the System Console.",
+    "description": "Direct message from the system bot to every system admin when a plugin has failed every event delivery for 24 hours; {{.Name}} is the plugin's display name and {{.Id}} its manifest id."
+  },
+  {
     "id": "app.pap.access_control.channel_default",
     "translation": "Membership policies cannot be applied to team default channels.",
     "description": "API error when an attribute-based membership policy is applied to a team's default channel (e.g. Town Square), which is not allowed; 'pap' = Policy Administration Point, admin-facing."
@@ -16240,6 +16320,56 @@
     "id": "model.oauth.validate_grant.public_client_secret.app_error",
     "translation": "Public clients must not provide a client secret.",
     "description": "API error returned when a public OAuth client incorrectly sends a client secret during token exchange; audience is app developers."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.events.app_error",
+    "translation": "Invalid plugin event subscription.",
+    "description": "API validation error when a plugin manifest subscribes to an unknown event or one that needs a permission it did not request."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.id.app_error",
+    "translation": "Invalid plugin id. It must be in reverse-domain form such as com.example.github.",
+    "description": "API validation error when a plugin manifest's id is not in reverse-domain form."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.link_url.app_error",
+    "translation": "Invalid plugin icon_url or homepage_url. It must be empty or an absolute http or https URL.",
+    "description": "API validation error when a plugin manifest's icon_url or homepage_url is not empty and not an absolute http/https URL (e.g. a javascript: or data: link)."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.name.app_error",
+    "translation": "Plugin name is required.",
+    "description": "API validation error when a plugin manifest has an empty name."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.permissions.app_error",
+    "translation": "Unknown plugin permission.",
+    "description": "API validation error when a plugin manifest requests a permission that does not exist."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.root_url.app_error",
+    "translation": "Invalid plugin root_url. It must be an absolute https URL.",
+    "description": "API validation error when a plugin manifest's root_url is not a valid absolute https URL (http is allowed only in developer mode)."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.root_url_format.app_error",
+    "translation": "Invalid plugin root_url. It must not contain credentials, a query, a fragment, or a trailing slash.",
+    "description": "API validation error when a plugin manifest's root_url has userinfo, a query string, a fragment, or ends with a slash."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.settings.app_error",
+    "translation": "Invalid plugin setting definition.",
+    "description": "API validation error when a plugin manifest has a setting with an empty or duplicate key, an unknown type, or a select type without options."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.trigger.app_error",
+    "translation": "Invalid or duplicate slash command trigger.",
+    "description": "API validation error when a plugin manifest has a slash command trigger that is empty, has invalid characters, or is listed twice."
+  },
+  {
+    "id": "model.orlu_plugin.is_valid.version.app_error",
+    "translation": "Plugin version is required.",
+    "description": "API validation error when a plugin manifest has an empty version."
   },
   {
     "id": "model.outgoing_hook.icon_url.app_error",

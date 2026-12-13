@@ -85,6 +85,8 @@ import AutoTranslation, {searchableStrings as autoTranslationSearchableStrings} 
 import Localization, {searchableStrings as localizationSearchableStrings} from './localization/localization';
 import MessageExportSettings, {searchableStrings as messageExportSearchableStrings} from './message_export_settings';
 import OpenIdConvert from './openid_convert';
+import OrluPluginDetail from './orlu_plugins/orlu_plugin_detail';
+import OrluPluginList from './orlu_plugins/orlu_plugin_list';
 import PasswordSettings, {searchableStrings as passwordSearchableStrings} from './password_settings';
 import PermissionPolicyList from './permission_policies';
 import PermissionPolicyDetails from './permission_policies/policy_details';
@@ -5360,6 +5362,25 @@ const AdminDefinition: AdminDefinitionType = {
                             isDisabled: it.not(it.userHasWritePermissionOnResource(RESOURCE_KEYS.INTEGRATIONS.BOT_ACCOUNTS)),
                         },
                     ],
+                },
+            },
+
+            // The detail page comes first: the list URL is a prefix of it and the first matching route wins.
+            orlu_plugin_detail: {
+                url: `integrations/orlu_plugins/:plugin_id(${ID_PATH_PATTERN})`,
+                isHidden: it.not(it.isSystemAdmin),
+                schema: {
+                    id: 'OrluPluginDetail',
+                    component: OrluPluginDetail,
+                },
+            },
+            orlu_plugins: {
+                url: 'integrations/orlu_plugins',
+                title: defineMessage({id: 'admin.sidebar.orlu_plugins', defaultMessage: 'Plugins'}),
+                isHidden: it.not(it.isSystemAdmin),
+                schema: {
+                    id: 'OrluPlugins',
+                    component: OrluPluginList,
                 },
             },
             gif: {

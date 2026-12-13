@@ -106,6 +106,15 @@ func (a *App) SaveReactionForPost(rctx request.CTX, reaction *model.Reaction) (*
 
 	a.sendReactionEvent(rctx, model.WebsocketEventReactionAdded, reaction, post)
 
+	pluginReaction := *reaction
+	a.emitOrluPluginEvent(rctx, &model.OrluPluginEvent{
+		Type:      model.OrluPluginEventReactionAdded,
+		TeamId:    channel.TeamId,
+		ChannelId: channel.Id,
+		UserId:    reaction.UserId,
+		Data:      map[string]any{"reaction": &pluginReaction},
+	})
+
 	return reaction, nil
 }
 

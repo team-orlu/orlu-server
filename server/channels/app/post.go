@@ -734,6 +734,17 @@ func (a *App) isIntegrationPostAuthor(rctx request.CTX, user *model.User, flags 
 }
 
 func (a *App) handlePostEvents(rctx request.CTX, post *model.Post, user *model.User, channel *model.Channel, triggerWebhooks bool, parentPostList *model.PostList, setOnline bool) error {
+	// First, so a notification error below never drops the event. Join/leave and other system messages have their own plugin events.
+	if post.Type != model.PostTypeBurnOnRead && !post.IsSystemMessage() {
+		a.emitOrluPluginEvent(rctx, &model.OrluPluginEvent{
+			Type:      model.OrluPluginEventPostCreated,
+			TeamId:    channel.TeamId,
+			ChannelId: channel.Id,
+			UserId:    post.UserId,
+			Data:      map[string]any{"post": post.Clone()},
+		})
+	}
+
 	var team *model.Team
 	if channel.TeamId != "" {
 		t, err := a.Srv().Store().Team().Get(channel.TeamId)

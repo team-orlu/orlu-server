@@ -80,7 +80,7 @@ func (a *App) DoPostActionWithCookie(rctx request.CTX, postID, actionId, userID,
 
 	ctx, cancel := context.WithTimeout(a.Srv().Platform().GoContext(), time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second)
 	defer cancel()
-	resp, appErr := a.DoActionRequest(rctx.WithContext(ctx), setup.upstreamURL, requestJSON)
+	resp, appErr := a.doActionRequest(rctx.WithContext(ctx), setup.upstreamURL, requestJSON, a.orluPluginForAction(rctx, setup.postUserID, setup.upstreamURL))
 	if appErr != nil {
 		return "", "", appErr
 	}
@@ -138,26 +138,39 @@ func (a *App) DoPostActionWithCookie(rctx request.CTX, postID, actionId, userID,
 // DoActionRequest performs an HTTP POST request to an integration's action endpoint.
 // Caller must consume and close returned http.Response as necessary.
 func (a *App) DoActionRequest(rctx request.CTX, rawURL string, body []byte) (*http.Response, *model.AppError) {
-	inURL, err := url.Parse(rawURL)
-	if err != nil {
-		return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(err)
-	}
+	return a.doActionRequest(rctx, rawURL, body, nil)
+}
 
-	req, err := http.NewRequestWithContext(rctx.Context(), "POST", rawURL, bytes.NewReader(body))
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) {
-			rctx.Logger().Info("Outgoing Integration Action request timed out. Consider increasing ServiceSettings.OutgoingIntegrationRequestsTimeout.")
+// doActionRequest is DoActionRequest that, when plugin is non-nil, sends the request signed as that Orlu plugin.
+func (a *App) doActionRequest(rctx request.CTX, rawURL string, body []byte, plugin *model.OrluPlugin) (*http.Response, *model.AppError) {
+	var resp *http.Response
+	if plugin != nil {
+		var err error
+		if resp, err = a.doOrluPluginRequest(rctx, plugin, rawURL, body, true); err != nil {
+			return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(err)
 		}
-		return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/json")
+	} else {
+		inURL, err := url.Parse(rawURL)
+		if err != nil {
+			return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(err)
+		}
 
-	httpClient := a.getPostActionClient(rctx, inURL, req)
+		req, err := http.NewRequestWithContext(rctx.Context(), "POST", rawURL, bytes.NewReader(body))
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				rctx.Logger().Info("Outgoing Integration Action request timed out. Consider increasing ServiceSettings.OutgoingIntegrationRequestsTimeout.")
+			}
+			return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json")
 
-	resp, httpErr := httpClient.Do(req)
-	if httpErr != nil {
-		return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(httpErr)
+		httpClient := a.getPostActionClient(rctx, inURL, req)
+
+		var httpErr error
+		if resp, httpErr = httpClient.Do(req); httpErr != nil {
+			return nil, model.NewAppError("DoActionRequest", "api.post.do_action.action_integration.app_error", nil, "", http.StatusBadRequest).Wrap(httpErr)
+		}
 	}
 
 	if resp.StatusCode != http.StatusOK {
@@ -219,6 +232,13 @@ func (a *App) OpenInteractiveDialog(rctx request.CTX, request model.OpenDialogRe
 	request.TriggerId = clientTriggerId
 	request.ChannelId = channelID
 
+	// A dialog opened by a plugin bot for its own root_url is submitted through a server-side record, so the client never picks the signed URL.
+	if p := a.orluPluginForAction(rctx, rctx.Session().UserId, request.URL); p != nil {
+		if request.URL, appErr = a.recordOrluPluginDialog(rctx, p, request.URL); appErr != nil {
+			return appErr
+		}
+	}
+
 	if dialogErr := request.IsValid(); dialogErr != nil {
 		rctx.Logger().Warn("Interactive dialog is invalid", mlog.Err(dialogErr))
 	}
@@ -236,7 +256,10 @@ func (a *App) OpenInteractiveDialog(rctx request.CTX, request model.OpenDialogRe
 }
 
 func (a *App) SubmitInteractiveDialog(rctx request.CTX, request model.SubmitDialogRequest) (*model.SubmitDialogResponse, *model.AppError) {
-	url := request.URL
+	url, plugin, appErr := a.resolveOrluPluginDialogURL(rctx, request.URL)
+	if appErr != nil {
+		return nil, appErr
+	}
 	request.URL = ""
 
 	// Validate submitted file IDs exist and belong to the submitting user.
@@ -392,7 +415,7 @@ func (a *App) SubmitInteractiveDialog(rctx request.CTX, request model.SubmitDial
 
 	ctx, cancel := context.WithTimeout(a.Srv().Platform().GoContext(), time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second)
 	defer cancel()
-	resp, appErr := a.DoActionRequest(rctx.WithContext(ctx), url, b)
+	resp, appErr := a.doActionRequest(rctx.WithContext(ctx), url, b, plugin)
 	if appErr != nil {
 		return nil, appErr
 	}
@@ -429,7 +452,11 @@ func (a *App) SubmitInteractiveDialog(rctx request.CTX, request model.SubmitDial
 }
 
 func (a *App) ExecuteDialogAction(rctx request.CTX, userID string, req model.ExecuteDialogActionRequest) (string, *model.AppError) {
-	if !model.IsValidLookupURL(req.URL) {
+	actionURL, plugin, appErr := a.resolveOrluPluginDialogURL(rctx, req.URL)
+	if appErr != nil {
+		return "", appErr
+	}
+	if !model.IsValidLookupURL(actionURL) {
 		return "", model.NewAppError("ExecuteDialogAction", "api.post.do_action.action_integration.app_error", nil, "invalid URL", http.StatusBadRequest)
 	}
 
@@ -481,7 +508,7 @@ func (a *App) ExecuteDialogAction(rctx request.CTX, userID string, req model.Exe
 	}
 
 	rctx.Logger().Info("ExecuteDialogAction POST request, through DoActionRequest",
-		mlog.String("url", req.URL),
+		mlog.String("url", actionURL),
 		mlog.String("user_id", userID),
 		mlog.String("channel_id", req.ChannelId),
 		mlog.String("team_id", req.TeamId),
@@ -489,7 +516,7 @@ func (a *App) ExecuteDialogAction(rctx request.CTX, userID string, req model.Exe
 
 	timeoutCtx, cancel := context.WithTimeout(a.Srv().Platform().GoContext(), time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second)
 	defer cancel()
-	resp, appErr := a.DoActionRequest(rctx.WithContext(timeoutCtx), req.URL, requestJSON)
+	resp, appErr := a.doActionRequest(rctx.WithContext(timeoutCtx), actionURL, requestJSON, plugin)
 	if appErr != nil {
 		// DoActionRequest can return a non-nil response together with an error
 		// (e.g. a non-200 status). Drain and close it so the HTTP connection
@@ -521,7 +548,14 @@ func (a *App) ExecuteDialogAction(rctx request.CTX, userID string, req model.Exe
 }
 
 func (a *App) LookupInteractiveDialog(rctx request.CTX, request model.SubmitDialogRequest) (*model.LookupDialogResponse, *model.AppError) {
-	url := request.URL
+	url, plugin, appErr := a.resolveOrluPluginDialogURL(rctx, request.URL)
+	if appErr != nil {
+		return nil, appErr
+	}
+	// api4 checks the raw URL; check the resolved one too so a token is no looser.
+	if plugin != nil && !model.IsValidLookupURL(url) {
+		return nil, model.NewAppError("LookupInteractiveDialog", "api.post.do_action.action_integration.app_error", nil, "invalid URL", http.StatusBadRequest)
+	}
 	request.URL = ""
 	request.Type = "dialog_lookup"
 
@@ -540,7 +574,7 @@ func (a *App) LookupInteractiveDialog(rctx request.CTX, request model.SubmitDial
 
 	ctx, cancel := context.WithTimeout(a.Srv().Platform().GoContext(), time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second)
 	defer cancel()
-	resp, appErr := a.DoActionRequest(rctx.WithContext(ctx), url, b)
+	resp, appErr := a.doActionRequest(rctx.WithContext(ctx), url, b, plugin)
 	if appErr != nil {
 		return nil, appErr
 	}
