@@ -5222,6 +5222,10 @@
     "translation": "앱을 업데이트하는 중 오류가 발생했습니다."
   },
   {
+    "id": "app.orlu_plugin.command_not_in_team",
+    "translation": "이 팀에는 설치되지 않은 플러그인입니다."
+  },
+  {
     "id": "app.oauth.update_app.find.app_error",
     "translation": "업데이트할 기존 앱을 찾을 수 없습니다."
   },

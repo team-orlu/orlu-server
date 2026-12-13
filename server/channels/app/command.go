@@ -154,6 +154,14 @@ func (a *App) ListAutocompleteCommands(teamID string, T i18n.TranslateFunc) ([]*
 		seen[CmdCustomStatusTrigger] = true
 	}
 
+	// Plugin commands run before custom ones, so they also win a trigger clash here.
+	for _, cmd := range a.orluPluginAutocompleteCommands(request.EmptyContext(a.Log()), teamID) {
+		if !seen[cmd.Trigger] {
+			seen[cmd.Trigger] = true
+			commands = append(commands, cmd)
+		}
+	}
+
 	if *a.Config().ServiceSettings.EnableCommands {
 		teamCmds, err := a.Srv().Store().Command().GetByTeam(teamID)
 		if err != nil {
@@ -293,8 +301,16 @@ func (a *App) ExecuteCommand(rctx request.CTX, args *model.CommandArgs) (*model.
 
 	args.TriggerId = triggerId
 
+	cmd, response, appErr := a.tryExecuteOrluPluginCommand(rctx, args, trigger, message)
+	if appErr != nil {
+		return nil, appErr
+	} else if cmd != nil && response != nil {
+		response.TriggerId = clientTriggerId
+		return a.HandleCommandResponse(rctx, cmd, args, response, false)
+	}
+
 	// Custom commands can override built ins
-	cmd, response, appErr := a.tryExecuteCustomCommand(rctx, args, trigger, message)
+	cmd, response, appErr = a.tryExecuteCustomCommand(rctx, args, trigger, message)
 	if appErr != nil {
 		return nil, appErr
 	} else if cmd != nil && response != nil {
@@ -636,7 +652,12 @@ func (a *App) DoCommandRequest(rctx request.CTX, cmd *model.Command, p url.Value
 
 	defer resp.Body.Close()
 
-	// Handle the response
+	response, appErr := readCommandResponse(rctx, resp, cmd.Trigger)
+	return cmd, response, appErr
+}
+
+// readCommandResponse parses an integration's answer to a slash command. A non-2xx status or a malformed body is an error.
+func readCommandResponse(rctx request.CTX, resp *http.Response, trigger string) (*model.CommandResponse, *model.AppError) {
 	body := io.LimitReader(resp.Body, MaxIntegrationResponseSize)
 
 	// Any 2xx status is a success; integrations legitimately answer a webhook with 201 or 202.
@@ -644,27 +665,27 @@ func (a *App) DoCommandRequest(rctx request.CTX, cmd *model.Command, p url.Value
 		// Ignore the error below because the resulting string will just be the empty string if bodyBytes is nil
 		bodyBytes, _ := io.ReadAll(body)
 
-		return cmd, nil, model.NewAppError("command", "api.command.execute_command.failed_resp.app_error", map[string]any{"Trigger": cmd.Trigger, "Status": resp.Status}, string(bodyBytes), http.StatusInternalServerError)
+		return nil, model.NewAppError("command", "api.command.execute_command.failed_resp.app_error", map[string]any{"Trigger": trigger, "Status": resp.Status}, string(bodyBytes), http.StatusInternalServerError)
 	}
 
 	// 204 and 205 carry no body by definition, so there is nothing to parse even when the
 	// integration still advertises a Content-Type. An empty response posts nothing.
 	if resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusResetContent {
-		return cmd, &model.CommandResponse{}, nil
+		return &model.CommandResponse{}, nil
 	}
 
 	response, err := model.CommandResponseFromHTTPBody(resp.Header.Get("Content-Type"), body)
 	if err != nil {
-		return cmd, nil, model.NewAppError("command", "api.command.execute_command.failed.app_error", map[string]any{"Trigger": cmd.Trigger}, "", http.StatusInternalServerError).Wrap(err)
+		return nil, model.NewAppError("command", "api.command.execute_command.failed.app_error", map[string]any{"Trigger": trigger}, "", http.StatusInternalServerError).Wrap(err)
 	} else if response == nil {
-		return cmd, nil, model.NewAppError("command", "api.command.execute_command.failed_empty.app_error", map[string]any{"Trigger": cmd.Trigger}, "", http.StatusInternalServerError)
+		return nil, model.NewAppError("command", "api.command.execute_command.failed_empty.app_error", map[string]any{"Trigger": trigger}, "", http.StatusInternalServerError)
 	}
 
 	if appErr := response.IsValid(); appErr != nil {
 		rctx.Logger().Warn("Command response is not valid. Please update your integration to be compliant.", mlog.Err(appErr))
 	}
 
-	return cmd, response, nil
+	return response, nil
 }
 
 func (a *App) HandleCommandResponse(rctx request.CTX, command *model.Command, args *model.CommandArgs, response *model.CommandResponse, builtIn bool) (*model.CommandResponse, *model.AppError) {
@@ -738,6 +759,15 @@ func (a *App) prepareCommandResponsePost(rctx request.CTX, command *model.Comman
 			return nil, err
 		}
 		post.ChannelId = response.ChannelId
+	}
+
+	// A plugin's bot posts the reply, and only where it is a member; elsewhere only the invoking user sees it.
+	if isOrluPluginCommand(command) && response.ResponseType == model.CommandResponseTypeInChannel {
+		if _, err := a.GetChannelMember(rctx, post.ChannelId, command.CreatorId); err != nil {
+			response.ResponseType = model.CommandResponseTypeEphemeral
+		} else {
+			post.UserId = command.CreatorId
+		}
 	}
 
 	isBotPost := !builtIn

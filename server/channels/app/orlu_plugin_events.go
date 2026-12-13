@@ -26,8 +26,8 @@ const (
 	orluPluginUnresponsiveAfter = 24 * time.Hour
 )
 
-// orluPluginReceivesEvents: connect_failed plugins have no secret yet and disabled ones are off.
-func orluPluginReceivesEvents(p *model.OrluPlugin) bool {
+// orluPluginActive reports whether the plugin takes events and commands: connect_failed plugins have no secret yet and disabled ones are off.
+func orluPluginActive(p *model.OrluPlugin) bool {
 	return p.Status == model.OrluPluginStatusEnabled || p.Status == model.OrluPluginStatusUnresponsive
 }
 
@@ -60,7 +60,7 @@ func (a *App) enqueueOrluPluginEvent(rctx request.CTX, ev *model.OrluPluginEvent
 
 	var targets []*model.OrluPlugin
 	for _, p := range plugins {
-		if (onlyPluginID != "" && p.Id != onlyPluginID) || !orluPluginReceivesEvents(p) {
+		if (onlyPluginID != "" && p.Id != onlyPluginID) || !orluPluginActive(p) {
 			continue
 		}
 		// settings_changed goes out whether or not the manifest lists it.
@@ -168,7 +168,7 @@ func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelive
 		return false
 	}
 	// Disabled (or lost its connection) after the event was queued: drop what is queued, as a disable does.
-	if !orluPluginReceivesEvents(p) {
+	if !orluPluginActive(p) {
 		if err := ps.DeletePendingDeliveries(rctx, p.Id); err != nil {
 			rctx.Logger().Warn("Failed to drop queued plugin events", mlog.String("plugin_id", p.Id), mlog.Err(err))
 		}

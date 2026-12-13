@@ -30,6 +30,9 @@ type orluTestPlugin struct {
 	uninstalls     int
 	eventsStatus   int
 	events         []orluTestEventRequest
+	commandStatus  int
+	commandReply   string
+	commands       []orluTestEventRequest
 }
 
 type orluTestEventRequest struct {
@@ -38,7 +41,7 @@ type orluTestEventRequest struct {
 }
 
 func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlugin {
-	tp := &orluTestPlugin{installStatus: http.StatusOK, eventsStatus: http.StatusOK}
+	tp := &orluTestPlugin{installStatus: http.StatusOK, eventsStatus: http.StatusOK, commandStatus: http.StatusOK, commandReply: "{}"}
 	tp.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tp.mu.Lock()
 		defer tp.mu.Unlock()
@@ -59,6 +62,12 @@ func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlu
 			body, _ := io.ReadAll(r.Body)
 			tp.events = append(tp.events, orluTestEventRequest{body: body, header: r.Header.Clone()})
 			w.WriteHeader(tp.eventsStatus)
+		case "/orlu/commands":
+			body, _ := io.ReadAll(r.Body)
+			tp.commands = append(tp.commands, orluTestEventRequest{body: body, header: r.Header.Clone()})
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(tp.commandStatus)
+			_, _ = io.WriteString(w, tp.commandReply)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

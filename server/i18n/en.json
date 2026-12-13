@@ -9866,6 +9866,11 @@
     "description": "API error when writing changes to a registered OAuth application fails; 'app' means OAuth application."
   },
   {
+    "id": "app.orlu_plugin.command_not_in_team",
+    "translation": "This plugin is not installed in this team.",
+    "description": "Message shown only to the user who ran a plugin's slash command in a team the plugin's bot does not belong to."
+  },
+  {
     "id": "app.orlu_plugin.enable.not_disabled.app_error",
     "translation": "Only a plugin that is turned off can be turned on.",
     "description": "API error when an admin tries to turn on a plugin whose status is not disabled (it is already on, failing to connect, or unresponsive)."
