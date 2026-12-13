@@ -415,7 +415,10 @@ export default function OrluPluginDetail({match}: Props) {
                                         values={teamValues}
                                         inheritedHint={true}
                                         onSave={async (patch) => {
-                                            setTeamValues(await Client4.updateOrluPluginSettings(pluginId, patch, settingsTeam));
+                                            const saved = await Client4.updateOrluPluginSettings(pluginId, patch, settingsTeam);
+                                            if (latestTeam.current === settingsTeam) {
+                                                setTeamValues(saved);
+                                            }
                                         }}
                                     />
                                 </div>

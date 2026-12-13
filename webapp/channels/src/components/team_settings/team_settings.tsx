@@ -79,7 +79,15 @@ const TeamSettings = ({
         );
         break;
     case 'plugins':
-        result = <TeamPluginsTab teamId={team.id}/>;
+        result = (
+            <TeamPluginsTab
+                teamId={team.id}
+                areThereUnsavedChanges={areThereUnsavedChanges}
+                setAreThereUnsavedChanges={setAreThereUnsavedChanges}
+                showTabSwitchError={showTabSwitchError}
+                setShowTabSwitchError={setShowTabSwitchError}
+            />
+        );
         break;
     default:
         result = (

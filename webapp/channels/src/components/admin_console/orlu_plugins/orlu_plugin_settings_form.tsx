@@ -1,7 +1,7 @@
 // Copyright (c) 2026-present BeginBuddy, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useId, useState} from 'react';
+import React, {useEffect, useId, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
 
 import type {OrluPluginSettingDef, OrluPluginSettingsView} from '@orlu/types/orlu_plugins';
@@ -13,6 +13,9 @@ type Props = {
     // Team layer: a key with no value of its own falls back to the server default.
     inheritedHint?: boolean;
     onSave: (patch: Record<string, string | null>) => Promise<void>;
+
+    // Fires with true while the form holds unsaved edits; false again after a save, a revert or unmount.
+    onDirtyChange?: (dirty: boolean) => void;
 };
 
 function storedString(values: OrluPluginSettingsView, key: string): string | undefined {
@@ -35,13 +38,19 @@ function isConfigured(v: OrluPluginSettingsView[string] | undefined) {
 
 // Edits one layer of plugin settings. The patch holds only the keys the user changed:
 // a string saves, null deletes. A configured secret is never shown and stays out of the patch unless changed.
-export default function OrluPluginSettingsForm({defs, values, inheritedHint, onSave}: Props) {
+export default function OrluPluginSettingsForm({defs, values, inheritedHint, onSave, onDirtyChange}: Props) {
     const {formatMessage} = useIntl();
     const idPrefix = useId();
     const [patch, setPatch] = useState<Record<string, string | null>>({});
     const [changingSecret, setChangingSecret] = useState<Record<string, boolean>>({});
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
+    const dirty = Object.keys(patch).length > 0;
+
+    useEffect(() => {
+        onDirtyChange?.(dirty);
+        return () => onDirtyChange?.(false);
+    }, [dirty, onDirtyChange]);
 
     const edit = (def: OrluPluginSettingDef, next: string | null) => {
         setPatch((prev) => {
@@ -255,7 +264,7 @@ export default function OrluPluginSettingsForm({defs, values, inheritedHint, onS
             <button
                 type='button'
                 className='btn btn-primary'
-                disabled={saving || Object.keys(patch).length === 0}
+                disabled={saving || !dirty}
                 onClick={save}
             >
                 <FormattedMessage

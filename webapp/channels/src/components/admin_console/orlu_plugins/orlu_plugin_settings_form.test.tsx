@@ -146,4 +146,32 @@ describe('OrluPluginSettingsForm', () => {
         await userEvent.click(screen.getByRole('button', {name: 'Save'}));
         await waitFor(() => expect(onSave).toHaveBeenCalledWith({notify: 'true'}));
     });
+
+    test('reports unsaved edits through onDirtyChange and clears them on revert, save and unmount', async () => {
+        const onDirtyChange = jest.fn();
+        const onSave = jest.fn().mockResolvedValue(undefined);
+        const {unmount} = renderWithContext(
+            <OrluPluginSettingsForm
+                defs={defs}
+                values={{}}
+                onSave={onSave}
+                onDirtyChange={onDirtyChange}
+            />,
+        );
+
+        const field = screen.getByLabelText('Default channel');
+        await userEvent.type(field, 'a');
+        expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+        await userEvent.clear(field);
+        expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+        await userEvent.type(field, 'b');
+        await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+
+        await userEvent.type(field, 'c');
+        expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+        unmount();
+        expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    });
 });

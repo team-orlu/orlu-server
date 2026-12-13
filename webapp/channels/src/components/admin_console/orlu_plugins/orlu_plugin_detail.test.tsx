@@ -7,7 +7,7 @@ import type {OrluPluginSettingsView} from '@orlu/types/orlu_plugins';
 
 import {Client4} from '@orlu/redux/client';
 
-import {renderWithContext, screen, userEvent, waitFor, within} from 'tests/react_testing_utils';
+import {act, renderWithContext, screen, userEvent, waitFor, within} from 'tests/react_testing_utils';
 
 import OrluPluginDetail from './orlu_plugin_detail';
 import {makePlugin, manifest} from './test_helpers';
@@ -192,5 +192,31 @@ describe('OrluPluginDetail', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('settings unavailable');
         expect(screen.queryByRole('group', {name: 'Team settings'})).not.toBeInTheDocument();
         expect(screen.queryByDisplayValue('team-one')).not.toBeInTheDocument();
+    });
+
+    test('a team save that resolves after another team was picked does not overwrite that team', async () => {
+        mockServer(makePlugin({
+            team_ids: ['team1', 'team2'],
+            manifest: {...manifest, settings: [{key: 'channel', type: 'text', label: 'Default channel'}]},
+        }));
+        jest.spyOn(Client4, 'getOrluPluginSettings').mockImplementation((_id, teamId) => Promise.resolve<OrluPluginSettingsView>(teamId === 'team2' ? {channel: 'two'} : {}));
+        let finish!: (v: OrluPluginSettingsView) => void;
+        jest.spyOn(Client4, 'updateOrluPluginSettings').mockReturnValue(new Promise((r) => {
+            finish = r;
+        }));
+        renderWithContext(<OrluPluginDetail match={match}/>);
+
+        const picker = await screen.findByLabelText('Team settings');
+        await userEvent.selectOptions(picker, 'team1');
+        const teamForm = await screen.findByRole('group', {name: 'Team settings'});
+        await userEvent.type(within(teamForm).getByLabelText('Default channel'), 'one');
+        await userEvent.click(within(teamForm).getByRole('button', {name: 'Save'}));
+        await userEvent.selectOptions(picker, 'team2');
+        expect(await screen.findByDisplayValue('two')).toBeInTheDocument();
+        await act(async () => {
+            finish({channel: 'one'});
+        });
+
+        expect(screen.getByDisplayValue('two')).toBeInTheDocument();
     });
 });

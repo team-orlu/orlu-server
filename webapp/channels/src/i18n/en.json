@@ -28719,6 +28719,10 @@
     "defaultMessage": "Members of this team are added and removed by linked groups.",
     "description": "Notice in team settings when team membership is managed by linked LDAP/AD groups; <link> tags wrap a documentation link."
   },
+  "team_settings.plugins.choose": {
+    "defaultMessage": "Choose a plugin",
+    "description": "Blank first option of the plugin dropdown in the team settings plugins tab."
+  },
   "team_settings.plugins.empty": {
     "defaultMessage": "No plugins have been added to this team.",
     "description": "Shown in the team settings plugins tab when no plugin bot has been added to the team."
@@ -28726,6 +28730,10 @@
   "team_settings.plugins.error": {
     "defaultMessage": "Could not complete the request.",
     "description": "Fallback error shown in the team settings plugins tab when a request fails without a server message."
+  },
+  "team_settings.plugins.no_settings": {
+    "defaultMessage": "This plugin has no team settings.",
+    "description": "Shown in the team settings plugins tab when the chosen plugin defines no settings."
   },
   "team_settings.plugins.select": {
     "defaultMessage": "Plugin",
@@ -28738,6 +28746,10 @@
   "team_settings.plugins.title": {
     "defaultMessage": "Plugins",
     "description": "Heading of the plugins tab in the team settings dialog."
+  },
+  "team_settings.plugins.unsaved": {
+    "defaultMessage": "Save your changes before switching.",
+    "description": "Warning in the team settings plugins tab when another plugin or tab is chosen while edits are unsaved."
   },
   "team_settings.policy_editor.channel_selector.subtitle": {
     "defaultMessage": "Add channels that this membership policy will apply to.",

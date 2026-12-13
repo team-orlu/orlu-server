@@ -13,10 +13,16 @@ import {statusMessages} from 'components/admin_console/orlu_plugins/strings';
 
 type Props = {
     teamId: string;
+    areThereUnsavedChanges: boolean;
+    showTabSwitchError: boolean;
+    setAreThereUnsavedChanges: (unsaved: boolean) => void;
+    setShowTabSwitchError: (error: boolean) => void;
 };
 
+const SHOW_TAB_SWITCH_ERROR_TIMEOUT = 3000;
+
 // Team admins edit only the team layer of each plugin's settings; an unset key falls back to the server default.
-export default function TeamPluginsTab({teamId}: Props) {
+export default function TeamPluginsTab({teamId, areThereUnsavedChanges, showTabSwitchError, setAreThereUnsavedChanges, setShowTabSwitchError}: Props) {
     const {formatMessage} = useIntl();
     const selectId = useId();
     const [plugins, setPlugins] = useState<OrluTeamPlugin[]>();
@@ -49,6 +55,12 @@ export default function TeamPluginsTab({teamId}: Props) {
     }, [teamId]);
 
     const choose = async (id: string) => {
+        // Like the modal does for tab switches: stay put and warn until the edits are saved.
+        if (areThereUnsavedChanges) {
+            setShowTabSwitchError(true);
+            setTimeout(() => setShowTabSwitchError(false), SHOW_TAB_SWITCH_ERROR_TIMEOUT);
+            return;
+        }
         latest.current = id;
         setSelectedId(id);
         setValues(undefined);
@@ -109,7 +121,9 @@ export default function TeamPluginsTab({teamId}: Props) {
                         value={selectedId}
                         onChange={(e) => choose(e.target.value)}
                     >
-                        <option value=''/>
+                        <option value=''>
+                            {formatMessage({id: 'team_settings.plugins.choose', defaultMessage: 'Choose a plugin', description: 'Blank first option of the plugin dropdown in the team settings plugins tab.'})}
+                        </option>
                         {plugins.map((p) => (
                             <option
                                 key={p.id}
@@ -131,14 +145,41 @@ export default function TeamPluginsTab({teamId}: Props) {
                     />
                 </p>
             )}
-            {selected && values && (
+            {showTabSwitchError && (
+                <div
+                    role='alert'
+                    className='has-error'
+                >
+                    <FormattedMessage
+                        id='team_settings.plugins.unsaved'
+                        defaultMessage='Save your changes before switching.'
+                        description='Warning in the team settings plugins tab when another plugin or tab is chosen while edits are unsaved.'
+                    />
+                </div>
+            )}
+            {selected && values && selected.settings.length === 0 && (
+                <p>
+                    <FormattedMessage
+                        id='team_settings.plugins.no_settings'
+                        defaultMessage='This plugin has no team settings.'
+                        description='Shown in the team settings plugins tab when the chosen plugin defines no settings.'
+                    />
+                </p>
+            )}
+            {selected && values && selected.settings.length > 0 && (
                 <OrluPluginSettingsForm
                     key={`${teamId}-${selected.id}`}
                     defs={selected.settings}
                     values={values}
                     inheritedHint={true}
+                    onDirtyChange={setAreThereUnsavedChanges}
                     onSave={async (patch) => {
-                        setValues(await Client4.updateOrluPluginSettings(selected.id, patch, teamId));
+                        const saved = await Client4.updateOrluPluginSettings(selected.id, patch, teamId);
+
+                        // Another plugin may have been chosen while this save was pending.
+                        if (latest.current === selected.id) {
+                            setValues(saved);
+                        }
                     }}
                 />
             )}
