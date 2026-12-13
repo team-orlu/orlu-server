@@ -441,8 +441,8 @@ func orluTestUpdateReply(t *testing.T, userID, url string) string {
 	return string(b)
 }
 
-// nextOrluEphemeralUpdate waits for the next post_edited event and returns its post with the first button's decrypted cookie.
-func nextOrluEphemeralUpdate(t *testing.T, th *TestHelper, events chan *model.WebSocketEvent) (*model.Post, *model.PostActionCookie) {
+// nextOrluButtonPost waits for the next websocket event and returns its post with the first button's decrypted cookie.
+func nextOrluButtonPost(t *testing.T, th *TestHelper, events chan *model.WebSocketEvent) (*model.Post, *model.PostActionCookie) {
 	t.Helper()
 	select {
 	case ev := <-events:
@@ -480,7 +480,7 @@ func TestOrluPluginEphemeralUpdateAuthor(t *testing.T) {
 		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
 		require.Nil(t, appErr)
 
-		post, next := nextOrluEphemeralUpdate(t, th, events)
+		post, next := nextOrluButtonPost(t, th, events)
 		assert.Equal(t, a.BotUserId, post.UserId)
 		assert.Equal(t, a.BotUserId, next.UserId)
 
@@ -500,7 +500,7 @@ func TestOrluPluginEphemeralUpdateAuthor(t *testing.T) {
 		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
 		require.Nil(t, appErr)
 
-		post, next := nextOrluEphemeralUpdate(t, th, events)
+		post, next := nextOrluButtonPost(t, th, events)
 		assert.Equal(t, a.BotUserId, post.UserId)
 
 		before := len(attacker.actionRequests())

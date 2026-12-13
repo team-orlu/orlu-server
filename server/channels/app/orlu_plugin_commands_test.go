@@ -287,3 +287,70 @@ func TestOrluPluginCommandStoreFailure(t *testing.T) {
 	assert.Nil(t, appErr)
 	assert.Empty(t, th.App.orluPluginAutocompleteCommands(th.Context, args.TeamId))
 }
+
+func TestOrluPluginCommandEphemeralFromBot(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	tp, p, trigger := installOrluCommandTestPlugin(t, th, th.BasicTeam.Id)
+
+	events, closeWS := connectFakeWebSocket(t, th, th.BasicUser.Id, "", []model.WebsocketEventType{model.WebsocketEventEphemeralMessage, model.WebsocketEventPostEdited})
+	defer closeWS()
+
+	reply := func(responseType string) string {
+		b, err := json.Marshal(map[string]any{
+			"response_type": responseType,
+			"text":          "pick one",
+			"attachments": []any{map[string]any{
+				"actions": []any{map[string]any{"id": model.NewId(), "type": model.PostActionTypeButton, "name": "go", "integration": map[string]any{"url": tp.server.URL + "/actions"}}},
+			}},
+		})
+		require.NoError(t, err)
+		return string(b)
+	}
+
+	clickSigned := func(t *testing.T, post *model.Post, cookie *model.PostActionCookie) {
+		t.Helper()
+		before := len(tp.actionRequests())
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, post.Id, post.Attachments()[0].Actions[0].Id, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+		reqs := tp.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluSignedEvent(t, p, reqs[before])
+	}
+
+	for _, tc := range []struct {
+		name         string
+		responseType string
+		botInChannel bool
+	}{
+		{"ephemeral reply, bot not in channel", model.CommandResponseTypeEphemeral, false},
+		{"in_channel reply downgraded, bot not in channel", model.CommandResponseTypeInChannel, false},
+		{"ephemeral reply, bot in channel", model.CommandResponseTypeEphemeral, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.botInChannel {
+				addOrluTestBotToChannel(t, th, p, th.BasicChannel)
+			}
+			tp.set(func(tp *orluTestPlugin) {
+				tp.commandReply = reply(tc.responseType)
+				tp.actionReply = orluTestUpdateReply(t, "", tp.server.URL+"/actions")
+			})
+
+			_, appErr := th.App.ExecuteCommand(th.Context, orluTestCommandArgs(th, "/"+trigger))
+			require.Nil(t, appErr)
+
+			// The invoker's socket gets the ephemeral, authored by the bot.
+			post, cookie := nextOrluButtonPost(t, th, events)
+			assert.Equal(t, p.BotUserId, post.UserId)
+			assert.Equal(t, p.BotUserId, cookie.UserId)
+			clickSigned(t, post, cookie)
+
+			// The plugin's ephemeral update keeps the bot as author, so the next button signs too.
+			updated, next := nextOrluButtonPost(t, th, events)
+			assert.Equal(t, p.BotUserId, updated.UserId)
+			clickSigned(t, updated, next)
+			// Drain the second update so the next case starts clean.
+			_, _ = nextOrluButtonPost(t, th, events)
+		})
+	}
+}

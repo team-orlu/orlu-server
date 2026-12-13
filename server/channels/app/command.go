@@ -56,7 +56,7 @@ func (a *App) CreateCommandPost(rctx request.CTX, post *model.Post, teamID strin
 	if err := prepareCommandContent(post, response, skipSlackParsing); err != nil {
 		return nil, err
 	}
-	return a.publishCommandPost(rctx, post, response)
+	return a.publishCommandPost(rctx, post, response, post.UserId)
 }
 
 func prepareCommandContent(post *model.Post, response *model.CommandResponse, skipSlackParsing bool) *model.AppError {
@@ -80,7 +80,8 @@ func prepareCommandContent(post *model.Post, response *model.CommandResponse, sk
 	return nil
 }
 
-func (a *App) publishCommandPost(rctx request.CTX, post *model.Post, response *model.CommandResponse) (*model.Post, *model.AppError) {
+// publishCommandPost creates an in_channel reply, or sends an ephemeral one to ephemeralRecipientID.
+func (a *App) publishCommandPost(rctx request.CTX, post *model.Post, response *model.CommandResponse, ephemeralRecipientID string) (*model.Post, *model.AppError) {
 	if response.ResponseType == model.CommandResponseTypeInChannel {
 		// Bot-style (non-builtin) command responses are flagged via from_webhook by
 		// HandleCommandResponsePost, which also sets override_username/override_icon_url
@@ -136,7 +137,7 @@ func (a *App) publishCommandPost(rctx request.CTX, post *model.Post, response *m
 	}
 
 	if (response.ResponseType == "" || response.ResponseType == model.CommandResponseTypeEphemeral) && (response.Text != "" || response.Attachments != nil) {
-		if _, _, err := a.SendEphemeralPostChecked(rctx, post.UserId, post); err != nil {
+		if _, _, err := a.SendEphemeralPostChecked(rctx, ephemeralRecipientID, post); err != nil {
 			return nil, err
 		}
 	}
@@ -722,7 +723,7 @@ func (a *App) HandleCommandResponse(rctx request.CTX, command *model.Command, ar
 		if post == nil {
 			continue
 		}
-		if _, err := a.publishCommandPost(rctx, post, responses[i]); err != nil {
+		if _, err := a.publishCommandPost(rctx, post, responses[i], args.UserId); err != nil {
 			if err.Id == SafetyContentBlockedErrorID {
 				return nil, err
 			}
@@ -742,7 +743,7 @@ func (a *App) HandleCommandResponsePost(rctx request.CTX, command *model.Command
 	if err != nil {
 		return nil, err
 	}
-	_, err = a.publishCommandPost(rctx, post, response)
+	_, err = a.publishCommandPost(rctx, post, response, args.UserId)
 	return post, err
 }
 
@@ -763,12 +764,14 @@ func (a *App) prepareCommandResponsePost(rctx request.CTX, command *model.Comman
 		post.ChannelId = response.ChannelId
 	}
 
-	// A plugin's bot posts the reply, and only where it is a member; elsewhere only the invoking user sees it.
-	if isOrluPluginCommand(command) && response.ResponseType == model.CommandResponseTypeInChannel {
-		if _, err := a.GetChannelMember(rctx, post.ChannelId, command.CreatorId); err != nil {
-			response.ResponseType = model.CommandResponseTypeEphemeral
-		} else {
-			post.UserId = command.CreatorId
+	// A plugin's bot authors every reply, so its buttons are signed. It posts in the channel only where
+	// it is a member; elsewhere only the invoking user sees the reply.
+	if isOrluPluginCommand(command) {
+		post.UserId = command.CreatorId
+		if response.ResponseType == model.CommandResponseTypeInChannel {
+			if _, err := a.GetChannelMember(rctx, post.ChannelId, command.CreatorId); err != nil {
+				response.ResponseType = model.CommandResponseTypeEphemeral
+			}
 		}
 	}
 
