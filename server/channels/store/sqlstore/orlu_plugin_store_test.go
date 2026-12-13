@@ -188,6 +188,36 @@ func TestOrluPluginStore(t *testing.T) {
 		require.Zero(t, d)
 	})
 
+	t.Run("FailStaleDeliveries", func(t *testing.T) {
+		dead, recent, healthy := newPlugin(), newPlugin(), newPlugin()
+		for _, p := range []*model.OrluPlugin{dead, recent, healthy} {
+			require.NoError(t, ps.EnqueueDeliveries(r, deliveries(p.Id, 1, 2)))
+		}
+		cutoff := model.GetMillis() + 1000
+		_, err := ps.RecordDeliveryFailure(r, dead.Id, 1, 0)
+		require.NoError(t, err)
+		_, err = ps.RecordDeliveryFailure(r, recent.Id, cutoff+1, 0)
+		require.NoError(t, err)
+
+		n, err := ps.FailStaleDeliveries(r, cutoff-2000)
+		require.NoError(t, err)
+		require.Zero(t, n, "rows queued after the cutoff stay, even for a dead plugin")
+
+		n, err = ps.FailStaleDeliveries(r, cutoff)
+		require.NoError(t, err)
+		require.EqualValues(t, 2, n)
+		_, failed, err := ps.CountDeliveries(r, dead.Id, 0)
+		require.NoError(t, err)
+		require.EqualValues(t, 2, failed)
+		for _, p := range []*model.OrluPlugin{recent, healthy} {
+			_, failed, err := ps.CountDeliveries(r, p.Id, 0)
+			require.NoError(t, err)
+			require.Zero(t, failed, "a plugin failing only since the cutoff, or not at all, keeps its queue")
+		}
+		require.NoError(t, ps.DeletePendingDeliveries(r, recent.Id))
+		require.NoError(t, ps.DeletePendingDeliveries(r, healthy.Id))
+	})
+
 	t.Run("ClaimSharesBatchAcrossPlugins", func(t *testing.T) {
 		count := func(ds []*model.OrluPluginDelivery, pluginID string) int {
 			n := 0

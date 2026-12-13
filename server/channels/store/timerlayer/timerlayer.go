@@ -8427,6 +8427,22 @@ func (s *TimerLayerOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*mo
 	return err
 }
 
+func (s *TimerLayerOrluPluginStore) FailStaleDeliveries(rctx request.CTX, before int64) (int64, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.FailStaleDeliveries(rctx, before)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.FailStaleDeliveries", success, elapsed)
+	}
+	return result, err
+}
+
 func (s *TimerLayerOrluPluginStore) Get(rctx request.CTX, id string) (*model.OrluPlugin, error) {
 	start := time.Now()
 

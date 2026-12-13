@@ -169,6 +169,9 @@ type OrluPluginStore interface {
 	RecordDeliverySuccess(rctx request.CTX, id string) error
 	// CleanupDeliveries deletes delivered and failed rows updated before the given time.
 	CleanupDeliveries(rctx request.CTX, before int64) (int64, error)
+	// FailStaleDeliveries marks failed the pending rows created before the given time whose plugin has been failing
+	// since before it, so a dead plugin's queue stops growing. Healthy plugins' rows are never touched.
+	FailStaleDeliveries(rctx request.CTX, before int64) (int64, error)
 	CountDeliveries(rctx request.CTX, pluginID string, since int64) (delivered int64, failed int64, err error)
 	SaveDialog(rctx request.CTX, d *model.OrluPluginDialog) error
 	// GetDialog returns store.ErrNotFound for an unknown or expired dialog.

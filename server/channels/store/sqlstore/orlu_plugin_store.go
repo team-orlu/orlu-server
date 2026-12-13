@@ -298,6 +298,16 @@ func (s *SqlOrluPluginStore) CleanupDeliveries(rctx request.CTX, before int64) (
 	return res.RowsAffected()
 }
 
+func (s *SqlOrluPluginStore) FailStaleDeliveries(rctx request.CTX, before int64) (int64, error) {
+	res, err := s.GetMaster().DB().ExecContext(rctx.Context(),
+		"UPDATE orlupluginDeliveries d SET status='failed',updateat=$2 FROM orluplugins p "+
+			"WHERE p.id=d.pluginid AND p.failingsince>0 AND p.failingsince<$1 AND d.status='pending' AND d.createat<$1", before, model.GetMillis())
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
 func (s *SqlOrluPluginStore) CountDeliveries(rctx request.CTX, pluginID string, since int64) (int64, int64, error) {
 	var c struct{ Delivered, Failed int64 }
 	err := s.GetMaster().DB().GetContext(rctx.Context(), &c,

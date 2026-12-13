@@ -589,3 +589,31 @@ func TestOrluPluginDeliveriesPoolBound(t *testing.T) {
 	assert.Never(t, func() bool { return open.Load() > orluPluginDeliveryWorkers }, 300*time.Millisecond, 10*time.Millisecond)
 	assert.Equal(t, orluPluginDeliveryWorkers+5, orluTestPendingCount(t, th, p.Id), "the rest stays queued")
 }
+
+// A plugin failing for over a day stops piling up events: the daily cleanup gives up its old queued ones.
+func TestOrluPluginDeliveriesStaleBacklog(t *testing.T) {
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	perms, events := []string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated}
+	channel := th.CreateChannel(t, th.BasicTeam)
+	healthy := installOrluEventTestPlugin(t, th, newOrluTestPlugin(t, orluTestPluginID()), th.BasicTeam.Id, perms, events)
+	addOrluTestBotToChannel(t, th, healthy, channel)
+	dead := installOrluEventTestPlugin(t, th, newOrluTestPlugin(t, orluTestPluginID()), th.BasicTeam.Id, perms, events)
+	addOrluTestBotToChannel(t, th, dead, channel)
+	clearOrluPluginQueue(t, th)
+
+	ev := orluTestPostEvent(channel, th.BasicUser.Id)
+	require.NoError(t, th.App.enqueueOrluPluginEvent(th.Context, ev, ""))
+	dead.FailingSince = model.GetMillis()
+	_, appErr := th.App.updateOrluPlugin(th.Context, dead)
+	require.Nil(t, appErr)
+
+	// Not yet a day of failing: everything stays queued.
+	th.App.cleanupOrluPluginDeliveries(th.Context, model.GetMillis()+time.Hour.Milliseconds())
+	assert.Equal(t, 1, orluTestPendingCount(t, th, dead.Id))
+
+	th.App.cleanupOrluPluginDeliveries(th.Context, model.GetMillis()+(25*time.Hour).Milliseconds())
+	rows := orluTestDeliveries(t, th, dead.Id, ev.Id)
+	require.Len(t, rows, 1)
+	assert.Equal(t, model.OrluPluginDeliveryStatusFailed, rows[0].Status)
+	assert.Equal(t, 1, orluTestPendingCount(t, th, healthy.Id), "a healthy plugin's queue is untouched")
+}

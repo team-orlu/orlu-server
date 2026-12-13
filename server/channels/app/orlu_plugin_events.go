@@ -327,15 +327,26 @@ func runOrluPluginDeliveryWorker(s *Server) {
 		a.processOrluPluginDeliveries(rctx, now)
 		if now-lastCleanup >= (24 * time.Hour).Milliseconds() {
 			lastCleanup = now
-			if _, err := s.Store().OrluPlugin().CleanupDeliveries(rctx, now-orluPluginDeliveryRetention.Milliseconds()); err != nil {
-				rctx.Logger().Warn("Failed to clean up old plugin event deliveries", mlog.Err(err))
-			}
-			// Dialog records expire orluPluginDialogTTL after opening; drop the expired ones.
-			if _, err := s.Store().OrluPlugin().DeleteExpiredDialogs(rctx, now); err != nil {
-				rctx.Logger().Warn("Failed to clean up expired plugin dialogs", mlog.Err(err))
-			}
+			a.cleanupOrluPluginDeliveries(rctx, now)
 		}
 	}, orluPluginDeliveryInterval)
+}
+
+// cleanupOrluPluginDeliveries is the worker's daily cleanup.
+func (a *App) cleanupOrluPluginDeliveries(rctx request.CTX, now int64) {
+	ps := a.Srv().Store().OrluPlugin()
+	// A plugin failing for longer than the unresponsive threshold gives up its events older than that, so a dead
+	// plugin's queue holds at most about two days of events (the threshold plus one day until this runs again).
+	if _, err := ps.FailStaleDeliveries(rctx, now-orluPluginUnresponsiveAfter.Milliseconds()); err != nil {
+		rctx.Logger().Warn("Failed to give up stale plugin event deliveries", mlog.Err(err))
+	}
+	if _, err := ps.CleanupDeliveries(rctx, now-orluPluginDeliveryRetention.Milliseconds()); err != nil {
+		rctx.Logger().Warn("Failed to clean up old plugin event deliveries", mlog.Err(err))
+	}
+	// Dialog records expire orluPluginDialogTTL after opening; drop the expired ones.
+	if _, err := ps.DeleteExpiredDialogs(rctx, now); err != nil {
+		rctx.Logger().Warn("Failed to clean up expired plugin dialogs", mlog.Err(err))
+	}
 }
 
 func (a *App) emitOrluPluginMembershipEvent(rctx request.CTX, eventType string, channel *model.Channel, userID string) {

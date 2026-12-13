@@ -220,6 +220,34 @@ func (_m *OrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluP
 	return r0
 }
 
+// FailStaleDeliveries provides a mock function with given fields: rctx, before
+func (_m *OrluPluginStore) FailStaleDeliveries(rctx request.CTX, before int64) (int64, error) {
+	ret := _m.Called(rctx, before)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FailStaleDeliveries")
+	}
+
+	var r0 int64
+	var r1 error
+	if rf, ok := ret.Get(0).(func(request.CTX, int64) (int64, error)); ok {
+		return rf(rctx, before)
+	}
+	if rf, ok := ret.Get(0).(func(request.CTX, int64) int64); ok {
+		r0 = rf(rctx, before)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+
+	if rf, ok := ret.Get(1).(func(request.CTX, int64) error); ok {
+		r1 = rf(rctx, before)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // Get provides a mock function with given fields: rctx, id
 func (_m *OrluPluginStore) Get(rctx request.CTX, id string) (*model.OrluPlugin, error) {
 	ret := _m.Called(rctx, id)
