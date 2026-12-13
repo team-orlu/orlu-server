@@ -98,6 +98,22 @@ type OrluPluginManifest struct {
 	Settings      []OrluPluginSettingDef `json:"settings,omitempty"`
 }
 
+// Normalize turns lists a plugin left out of its manifest into empty lists, so they serialize as [] and not null.
+func (m *OrluPluginManifest) Normalize() {
+	if m.Permissions == nil {
+		m.Permissions = []string{}
+	}
+	if m.Events == nil {
+		m.Events = []string{}
+	}
+	if m.SlashCommands == nil {
+		m.SlashCommands = []OrluPluginCommand{}
+	}
+	if m.Settings == nil {
+		m.Settings = []OrluPluginSettingDef{}
+	}
+}
+
 func (m *OrluPluginManifest) IsValid(allowHTTP bool) *AppError {
 	if !orluPluginIdRegex.MatchString(m.Id) {
 		return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.id.app_error", nil, "id="+m.Id, http.StatusBadRequest)

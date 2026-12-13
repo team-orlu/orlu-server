@@ -153,4 +153,44 @@ describe('OrluPluginDetail', () => {
         await waitFor(() => expect(Client4.getOrluPluginSettings).toHaveBeenCalledWith('plugin1', 'team1'));
         expect(await screen.findByText('Using the server default')).toBeInTheDocument();
     });
+
+    test('a manifest with empty permissions, commands and events renders', async () => {
+        mockServer(makePlugin({manifest: {...manifest, permissions: [], slash_commands: [], events: []}}));
+        renderWithContext(<OrluPluginDetail match={match}/>);
+
+        expect(await screen.findByText('Links GitHub to channels')).toBeInTheDocument();
+        expect(screen.getAllByText('None')).toHaveLength(3);
+    });
+
+    test('tells the admin when the teams could not be loaded', async () => {
+        mockServer();
+        jest.spyOn(Client4, 'getTeams').mockRejectedValue(new Error('down'));
+        renderWithContext(<OrluPluginDetail match={match}/>);
+
+        expect(await screen.findByText('Could not load the teams.')).toBeInTheDocument();
+    });
+
+    test('a team whose settings fail to load shows the error and no form, then recovers on the next pick', async () => {
+        mockServer(makePlugin({
+            team_ids: ['team1', 'team2'],
+            manifest: {...manifest, settings: [{key: 'channel', type: 'text', label: 'Default channel'}]},
+        }));
+        jest.spyOn(Client4, 'getOrluPluginSettings').mockImplementation((_id, teamId) => {
+            if (teamId === 'team2') {
+                return Promise.reject(new Error('settings unavailable'));
+            }
+            return Promise.resolve<OrluPluginSettingsView>(teamId ? {channel: 'team-one'} : {});
+        });
+        renderWithContext(<OrluPluginDetail match={match}/>);
+
+        const picker = await screen.findByLabelText('Team settings');
+        await userEvent.selectOptions(picker, 'team1');
+        const teamForm = await screen.findByRole('group', {name: 'Team settings'});
+        expect(within(teamForm).getByLabelText('Default channel')).toHaveValue('team-one');
+
+        await userEvent.selectOptions(picker, 'team2');
+        expect(await screen.findByRole('alert')).toHaveTextContent('settings unavailable');
+        expect(screen.queryByRole('group', {name: 'Team settings'})).not.toBeInTheDocument();
+        expect(screen.queryByDisplayValue('team-one')).not.toBeInTheDocument();
+    });
 });

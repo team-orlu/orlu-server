@@ -9707,6 +9707,14 @@
     "defaultMessage": "Using the server default",
     "description": "Hint under a team plugin setting that has no value of its own and uses the server default."
   },
+  "admin.orlu_plugins.settings.keep_secret": {
+    "defaultMessage": "Keep",
+    "description": "Button that undoes marking a secret plugin setting for removal."
+  },
+  "admin.orlu_plugins.settings.remove_secret": {
+    "defaultMessage": "Remove",
+    "description": "Button next to a configured secret plugin setting; marks the stored value for deletion on save."
+  },
   "admin.orlu_plugins.settings.reset": {
     "defaultMessage": "Use default",
     "description": "Button that removes the stored value of a toggle plugin setting so the default applies again."
@@ -9718,6 +9726,10 @@
   "admin.orlu_plugins.settings.save_error": {
     "defaultMessage": "Could not save the settings.",
     "description": "Error when saving plugin settings fails without a server message."
+  },
+  "admin.orlu_plugins.settings.secret_removed": {
+    "defaultMessage": "Will be removed when you save",
+    "description": "Shown for a secret plugin setting the admin marked for removal; applied when the form is saved."
   },
   "admin.orlu_plugins.status.connect_failed": {
     "defaultMessage": "Installed, not connected",
@@ -9734,6 +9746,10 @@
   "admin.orlu_plugins.status.unresponsive": {
     "defaultMessage": "Not responding",
     "description": "Plugin status: the plugin server has not answered for 24 hours."
+  },
+  "admin.orlu_plugins.teams.load_error": {
+    "defaultMessage": "Could not load the teams.",
+    "description": "Error shown when the team list could not be loaded in the plugin install dialog or detail page."
   },
   "admin.password.enableForgotLink.description": {
     "defaultMessage": "When true, “Forgot password” link appears on the orlu login page, which allows users to reset their password. When false, the link is hidden from users. This link can be customized to redirect to a URL of your choice from <a>Site Configuration > Customization.</a>",

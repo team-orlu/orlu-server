@@ -76,17 +76,28 @@ export default function OrluPluginSettingsForm({defs, values, inheritedHint, onS
         const edited = def.key in patch;
         const text = edited ? (patch[def.key] ?? '') : (storedString(values, def.key) ?? '');
         const unset = storedString(values, def.key) === undefined && !isConfigured(values[def.key]);
-        const showInherited = inheritedHint && unset && !edited;
+        const showInherited = inheritedHint && (edited ? patch[def.key] === null && def.type !== 'secret' : unset);
 
         let input: React.ReactNode;
         switch (def.type) {
         case 'bool': {
             const current = edited ? patch[def.key] : storedString(values, def.key);
-            const checked = current == null ? def.default === true : current === 'true';
+
+            // The server accepts a bool default as a JSON bool or as "true"/"false".
+            const defaultOn = def.default === true || def.default === 'true';
+
+            // A team layer without its own value does not know the effective value: show it as inherited, not as the manifest default.
+            const inherited = current == null && Boolean(inheritedHint);
+            const checked = current == null ? !inherited && defaultOn : current === 'true';
             input = (
                 <>
                     <input
                         id={id}
+                        ref={(el) => {
+                            if (el) {
+                                el.indeterminate = inherited;
+                            }
+                        }}
                         type='checkbox'
                         checked={checked}
                         aria-describedby={describedBy}
@@ -128,7 +139,28 @@ export default function OrluPluginSettingsForm({defs, values, inheritedHint, onS
             );
             break;
         case 'secret':
-            if (isConfigured(values[def.key]) && !changingSecret[def.key]) {
+            if (isConfigured(values[def.key]) && edited && patch[def.key] === null) {
+                input = (
+                    <>
+                        <span id={id}>
+                            <FormattedMessage
+                                id='admin.orlu_plugins.settings.secret_removed'
+                                defaultMessage='Will be removed when you save'
+                            />
+                        </span>
+                        <button
+                            type='button'
+                            className='btn btn-link'
+                            onClick={() => setPatch((prev) => without(prev, def.key))}
+                        >
+                            <FormattedMessage
+                                id='admin.orlu_plugins.settings.keep_secret'
+                                defaultMessage='Keep'
+                            />
+                        </button>
+                    </>
+                );
+            } else if (isConfigured(values[def.key]) && !changingSecret[def.key]) {
                 input = (
                     <>
                         <span id={id}>
@@ -145,6 +177,16 @@ export default function OrluPluginSettingsForm({defs, values, inheritedHint, onS
                             <FormattedMessage
                                 id='admin.orlu_plugins.settings.change_secret'
                                 defaultMessage='Change'
+                            />
+                        </button>
+                        <button
+                            type='button'
+                            className='btn btn-link'
+                            onClick={() => edit(def, null)}
+                        >
+                            <FormattedMessage
+                                id='admin.orlu_plugins.settings.remove_secret'
+                                defaultMessage='Remove'
                             />
                         </button>
                     </>

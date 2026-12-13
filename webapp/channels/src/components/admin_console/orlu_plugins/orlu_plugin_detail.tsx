@@ -1,7 +1,7 @@
 // Copyright (c) 2026-present BeginBuddy, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {FormattedMessage, useIntl} from 'react-intl';
 import {Link} from 'react-router-dom';
 
@@ -17,7 +17,7 @@ import {getHistory} from 'utils/browser_history';
 import OrluPluginInfo from './orlu_plugin_info';
 import OrluPluginSettingsForm from './orlu_plugin_settings_form';
 import {PLUGIN_PATH, permissionMessages, statusMessages} from './strings';
-import TeamCheckboxes from './team_checkboxes';
+import TeamCheckboxes, {TeamsLoadError} from './team_checkboxes';
 import useAllTeams from './use_all_teams';
 
 type Props = {
@@ -29,13 +29,16 @@ const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((
 export default function OrluPluginDetail({match}: Props) {
     const pluginId = match.params.plugin_id;
     const {formatMessage} = useIntl();
-    const teams = useAllTeams();
+    const {teams, failed: teamsFailed} = useAllTeams();
     const [plugin, setPlugin] = useState<OrluPlugin>();
     const [teamIds, setTeamIds] = useState<string[]>([]);
     const [proposal, setProposal] = useState<OrluPluginManifest>();
     const [serverValues, setServerValues] = useState<OrluPluginSettingsView>({});
     const [settingsTeam, setSettingsTeam] = useState('');
-    const [teamValues, setTeamValues] = useState<OrluPluginSettingsView>({});
+
+    // undefined while the chosen team's values load (or failed to load): the form stays hidden then.
+    const [teamValues, setTeamValues] = useState<OrluPluginSettingsView>();
+    const latestTeam = useRef('');
     const [showDelete, setShowDelete] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -98,7 +101,9 @@ export default function OrluPluginDetail({match}: Props) {
         await Client4.setOrluPluginTeams(pluginId, teamIds);
         setPlugin((prev) => prev && {...prev, team_ids: teamIds});
         if (!teamIds.includes(settingsTeam)) {
+            latestTeam.current = '';
             setSettingsTeam('');
+            setTeamValues(undefined);
         }
     });
 
@@ -108,8 +113,18 @@ export default function OrluPluginDetail({match}: Props) {
     });
 
     const chooseSettingsTeam = (teamId: string) => run(async () => {
+        latestTeam.current = teamId;
         setSettingsTeam(teamId);
-        setTeamValues(teamId ? await Client4.getOrluPluginSettings(pluginId, teamId) : {});
+        setTeamValues(undefined);
+        if (!teamId) {
+            return;
+        }
+        const values = await Client4.getOrluPluginSettings(pluginId, teamId);
+
+        // Ignore the answer when another team was picked meanwhile.
+        if (latestTeam.current === teamId) {
+            setTeamValues(values);
+        }
     });
 
     if (!plugin) {
@@ -152,6 +167,7 @@ export default function OrluPluginDetail({match}: Props) {
                             className='has-error'
                         >{error}</div>
                     )}
+                    {teamsFailed && <TeamsLoadError/>}
 
                     <section>
                         <p>
@@ -388,7 +404,7 @@ export default function OrluPluginDetail({match}: Props) {
                                     >{t.display_name}</option>
                                 ))}
                             </select>
-                            {settingsTeam && (
+                            {settingsTeam && teamValues && (
                                 <div
                                     role='group'
                                     aria-label={formatMessage({id: 'admin.orlu_plugins.detail.team_settings', defaultMessage: 'Team settings'})}

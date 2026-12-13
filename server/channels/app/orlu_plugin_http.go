@@ -105,6 +105,7 @@ func (a *App) fetchOrluPluginManifest(rctx request.CTX, manifestURL string) (*mo
 	if err := json.Unmarshal(data, &m); err != nil {
 		return nil, fail("manifest is not valid JSON", err)
 	}
+	m.Normalize()
 	if appErr := m.IsValid(a.orluPluginAllowHTTP()); appErr != nil {
 		return nil, appErr
 	}

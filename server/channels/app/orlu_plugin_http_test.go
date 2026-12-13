@@ -128,6 +128,18 @@ func TestFetchOrluPluginManifestRejects(t *testing.T) {
 		assert.Equal(t, "com.example.test", m.Id)
 	})
 
+	t.Run("lists the manifest leaves out come back as empty lists", func(t *testing.T) {
+		response = `{"id":"com.example.test","name":"Test","version":"1.0.0","root_url":"https://plugin.example.com"}`
+		m, appErr := th.App.fetchOrluPluginManifest(th.Context, ts.URL)
+		require.Nil(t, appErr)
+		out, err := json.Marshal(m)
+		require.NoError(t, err)
+		assert.Contains(t, string(out), `"permissions":[]`)
+		assert.Contains(t, string(out), `"events":[]`)
+		assert.Contains(t, string(out), `"slash_commands":[]`)
+		assert.NotContains(t, string(out), "null")
+	})
+
 	t.Run("internal address not allowed", func(t *testing.T) {
 		// A fresh server: the client would reuse a pooled connection to ts and skip the dial check.
 		fresh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

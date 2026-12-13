@@ -10,7 +10,7 @@ import type {OrluPlugin, OrluPluginManifest} from '@orlu/types/orlu_plugins';
 import {Client4} from '@orlu/redux/client';
 
 import OrluPluginInfo from './orlu_plugin_info';
-import TeamCheckboxes from './team_checkboxes';
+import TeamCheckboxes, {TeamsLoadError} from './team_checkboxes';
 import useAllTeams from './use_all_teams';
 
 type Props = {
@@ -21,7 +21,7 @@ type Props = {
 // Manifest URL -> preview of what the plugin asks for -> teams -> install.
 export default function OrluPluginInstallModal({onInstalled, onExited}: Props) {
     const {formatMessage} = useIntl();
-    const teams = useAllTeams();
+    const {teams, failed: teamsFailed} = useAllTeams();
     const [url, setUrl] = useState('');
     const [preview, setPreview] = useState<{url: string; manifest: OrluPluginManifest}>();
     const [teamIds, setTeamIds] = useState<string[]>([]);
@@ -112,6 +112,7 @@ export default function OrluPluginInstallModal({onInstalled, onExited}: Props) {
                     </fieldset>
                 </>
             )}
+            {teamsFailed && <TeamsLoadError/>}
             {error && (
                 <div
                     role='alert'

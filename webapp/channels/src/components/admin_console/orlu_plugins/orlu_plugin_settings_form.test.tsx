@@ -98,4 +98,52 @@ describe('OrluPluginSettingsForm', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('boom');
         expect(screen.getByLabelText('Default channel')).toHaveValue('dev');
     });
+
+    test('Remove on a configured secret puts null in the patch only on save, and can be undone', async () => {
+        const onSave = setup({token: {configured: true}});
+
+        await userEvent.click(screen.getByRole('button', {name: 'Remove'}));
+        expect(screen.getByText('Will be removed when you save')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', {name: 'Keep'}));
+        expect(screen.getByText('Configured')).toBeInTheDocument();
+        expect(screen.getByRole('button', {name: 'Save'})).toBeDisabled();
+
+        await userEvent.click(screen.getByRole('button', {name: 'Remove'}));
+        expect(onSave).not.toHaveBeenCalled();
+        await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(onSave).toHaveBeenCalledWith({token: null}));
+    });
+
+    test.each([['true', true], [true, true], ['false', false], [false, false]])('manifest bool default %p shows checked=%p on the server layer', (def, checked) => {
+        renderWithContext(
+            <OrluPluginSettingsForm
+                defs={[{key: 'notify', type: 'bool', label: 'Notify on merge', default: def}]}
+                values={{}}
+                onSave={jest.fn()}
+            />,
+        );
+        const box = screen.getByLabelText('Notify on merge') as HTMLInputElement;
+        expect(box.checked).toBe(checked);
+        expect(box.indeterminate).toBe(false);
+    });
+
+    test('an unset bool in a team layer is shown as inherited, not as the manifest default', async () => {
+        const onSave = jest.fn().mockResolvedValue(undefined);
+        renderWithContext(
+            <OrluPluginSettingsForm
+                defs={[{key: 'notify', type: 'bool', label: 'Notify on merge', default: true}]}
+                values={{}}
+                inheritedHint={true}
+                onSave={onSave}
+            />,
+        );
+        const box = screen.getByLabelText('Notify on merge') as HTMLInputElement;
+        expect(box.checked).toBe(false);
+        expect(box.indeterminate).toBe(true);
+        expect(screen.getByText('Using the server default')).toBeInTheDocument();
+
+        await userEvent.click(box);
+        await userEvent.click(screen.getByRole('button', {name: 'Save'}));
+        await waitFor(() => expect(onSave).toHaveBeenCalledWith({notify: 'true'}));
+    });
 });

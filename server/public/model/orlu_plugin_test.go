@@ -215,3 +215,14 @@ func TestSignOrluPluginRequest(t *testing.T) {
 	assert.NotEqual(t, sig, SignOrluPluginRequest("other", ts, []byte("{}")))
 	assert.NotEqual(t, sig, SignOrluPluginRequest("secret", ts+1, []byte("{}")))
 }
+
+func TestOrluPluginManifestNormalize(t *testing.T) {
+	m := &OrluPluginManifest{Id: "com.example.test"}
+	m.Normalize()
+	out, err := json.Marshal(m)
+	require.NoError(t, err)
+	assert.Contains(t, string(out), `"permissions":[]`)
+	assert.Contains(t, string(out), `"events":[]`)
+	assert.Contains(t, string(out), `"slash_commands":[]`)
+	assert.NotContains(t, string(out), "null")
+}

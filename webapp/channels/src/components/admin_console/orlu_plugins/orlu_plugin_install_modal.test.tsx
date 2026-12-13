@@ -70,4 +70,32 @@ describe('OrluPluginInstallModal', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('manifest could not be fetched');
         expect(screen.getByRole('button', {name: 'Install'})).toBeDisabled();
     });
+
+    test('a manifest without permissions, commands or events previews without crashing', async () => {
+        jest.spyOn(Client4, 'previewOrluPlugin').mockResolvedValue({...manifest, permissions: [], slash_commands: [], events: []});
+        renderWithContext(
+            <OrluPluginInstallModal
+                onInstalled={jest.fn()}
+                onExited={jest.fn()}
+            />,
+        );
+
+        await userEvent.type(screen.getByLabelText('Manifest URL'), url);
+        await userEvent.click(screen.getByRole('button', {name: 'Preview'}));
+
+        expect(await screen.findByText('GitHub')).toBeInTheDocument();
+        expect(screen.getAllByText('None')).toHaveLength(3);
+    });
+
+    test('tells the admin when the teams could not be loaded', async () => {
+        jest.spyOn(Client4, 'getTeams').mockRejectedValue(new Error('down'));
+        renderWithContext(
+            <OrluPluginInstallModal
+                onInstalled={jest.fn()}
+                onExited={jest.fn()}
+            />,
+        );
+
+        expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the teams.');
+    });
 });

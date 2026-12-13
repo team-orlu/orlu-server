@@ -8,18 +8,24 @@ import type {Team} from '@orlu/types/teams';
 import {Client4} from '@orlu/redux/client';
 
 // shortcut: only the first 200 teams, add paging when a server has more.
-export default function useAllTeams(): Team[] {
+// `failed` lets the caller say the list could not be loaded instead of showing an empty picker.
+export default function useAllTeams(): {teams: Team[]; failed: boolean} {
     const [teams, setTeams] = useState<Team[]>([]);
+    const [failed, setFailed] = useState(false);
     useEffect(() => {
         let cancelled = false;
         Client4.getTeams(0, 200).then((result) => {
             if (!cancelled) {
                 setTeams(Array.isArray(result) ? result : result.teams);
             }
-        }).catch(() => {});
+        }).catch(() => {
+            if (!cancelled) {
+                setFailed(true);
+            }
+        });
         return () => {
             cancelled = true;
         };
     }, []);
-    return teams;
+    return {teams, failed};
 }
