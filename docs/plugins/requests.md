@@ -13,10 +13,11 @@
 - `secret`은 install 요청으로 받은 `secret` 문자열 그대로입니다. 16진수로 풀지 않고 문자열의 바이트를 키로 씁니다.
 - `{timestamp}`는 `X-Orlu-Request-Timestamp` 헤더 값 그대로, `{body}`는 받은 요청 본문의 원문 바이트입니다. JSON으로 파싱했다가 다시 직렬화하면 바이트가 달라져서 서명이 맞지 않습니다. 원문으로 검증한 뒤에 파싱하세요.
 - 서명은 요청을 보낼 때마다 새로 만듭니다. 이벤트를 재시도할 때도 새 타임스탬프로 다시 서명하고, 이벤트 `id`와 본문은 같습니다.
+- `X-Orlu-Plugin-Id`는 서명 계산에 들어가지 않습니다. 이 헤더만 바꾼 요청도 서명은 맞으니, 값은 저장해 둔 `plugin_id`와 따로 비교하세요. 플러그인 서버 하나를 여러 orlu 서버에 설치했다면 이 값으로 어느 설치의 비밀키를 쓸지 고릅니다.
 
 ## 검증 절차
 
-1. 헤더 세 개가 모두 있는지 확인합니다.
+1. 헤더 세 개가 모두 있는지 확인하고, `X-Orlu-Plugin-Id`가 install 요청 때 저장한 `plugin_id`와 같은지 비교합니다. 다르면 `401`로 거부합니다.
 2. 타임스탬프와 현재 시각의 차이가 5분을 넘으면 거부합니다(재전송 공격 방지). orlu 서버는 이 시각 차이를 검사하지 않습니다. 플러그인이 하는 검사입니다. 서버와 플러그인 서버의 시계를 NTP로 맞춰 두세요.
 3. 위 공식으로 서명을 계산합니다.
 4. 받은 `X-Orlu-Signature`와 계산한 값을 **일정한 시간으로 비교**합니다(`==`로 비교하지 않습니다). 같지 않으면 `401`로 거부합니다.
@@ -39,8 +40,13 @@ import (
 
 const maxSkew = 5 * time.Minute
 
-// verifyOrluRequest는 요청 본문을 읽어 서명을 검증하고, 검증된 본문을 돌려줍니다.
-func verifyOrluRequest(secret string, r *http.Request, now time.Time) ([]byte, error) {
+// verifyOrluRequest는 요청 본문을 읽어 플러그인 id와 서명을 검증하고, 검증된 본문을 돌려줍니다.
+// pluginID와 secret은 install 요청 때 저장한 값입니다.
+func verifyOrluRequest(pluginID, secret string, r *http.Request, now time.Time) ([]byte, error) {
+	// X-Orlu-Plugin-Id는 서명에 들어가지 않으므로 따로 비교합니다.
+	if r.Header.Get("X-Orlu-Plugin-Id") != pluginID {
+		return nil, errors.New("다른 플러그인 id")
+	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 2<<20))
 	if err != nil {
 		return nil, err
@@ -70,7 +76,7 @@ func verifyOrluSignature(secret, timestamp, signature string, body []byte, now t
 }
 ```
 
-핸들러에서는 `verifyOrluRequest(secret, r, time.Now())`가 에러를 돌려주면 `401`로 응답하고, 아니면 돌려받은 본문을 파싱합니다.
+핸들러에서는 `verifyOrluRequest(pluginID, secret, r, time.Now())`가 에러를 돌려주면 `401`로 응답하고, 아니면 돌려받은 본문을 파싱합니다.
 
 ### TypeScript (Node.js)
 
@@ -79,14 +85,20 @@ import {createHmac, timingSafeEqual} from 'node:crypto';
 
 const MAX_SKEW_SECONDS = 5 * 60;
 
-// rawBody는 JSON으로 파싱하기 전의 요청 본문입니다.
-export function verifyOrluSignature(
+// pluginId와 secret은 install 요청 때 저장한 값이고, rawBody는 JSON으로 파싱하기 전의 요청 본문입니다.
+export function verifyOrluRequest(
+    pluginId: string,
     secret: string,
-    timestamp: string | undefined,
-    signature: string | undefined,
+    headers: {pluginId?: string; timestamp?: string; signature?: string},
     rawBody: Buffer,
     nowSeconds = Math.floor(Date.now() / 1000),
 ): boolean {
+    const {timestamp, signature} = headers;
+
+    // X-Orlu-Plugin-Id는 서명에 들어가지 않으므로 따로 비교합니다.
+    if (headers.pluginId !== pluginId) {
+        return false;
+    }
     if (!timestamp || !signature || !/^\d+$/.test(timestamp)) {
         return false;
     }
@@ -106,11 +118,11 @@ export function verifyOrluSignature(
 }
 ```
 
-Express를 쓴다면 JSON 파서가 원문을 버리지 않도록 `express.raw({type: 'application/json'})`로 본문을 `Buffer`로 받고, 검증이 끝난 뒤에 `JSON.parse(rawBody.toString())`을 호출하세요.
+Express를 쓴다면 JSON 파서가 원문을 버리지 않도록 `express.raw({type: 'application/json'})`로 본문을 `Buffer`로 받으세요. `headers`에는 `req.get('X-Orlu-Plugin-Id')`, `req.get('X-Orlu-Request-Timestamp')`, `req.get('X-Orlu-Signature')`를 넣고, 검증이 끝난 뒤에 `JSON.parse(rawBody.toString())`을 호출하세요.
 
 ### 예제로 확인하기
 
-두 예제는 서버 테스트 `TestSignOrluPluginRequest`와 같은 입력으로 확인했습니다. 자신의 구현이 같은 값을 내는지 비교해 볼 수 있습니다.
+두 예제의 서명 계산은 서버 테스트 `TestSignOrluPluginRequest`와 같은 입력으로 확인했습니다. 자신의 구현이 같은 값을 내는지 비교해 볼 수 있습니다.
 
 | 입력 | 값 |
 |---|---|
