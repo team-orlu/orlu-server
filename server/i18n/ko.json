@@ -5230,6 +5230,18 @@
     "translation": "대화상자가 만료되었거나 플러그인을 더 이상 쓸 수 없습니다. 다시 열어 주세요."
   },
   {
+    "id": "app.orlu_plugin.settings.invalid_value.app_error",
+    "translation": "플러그인 설정 \"{{.Key}}\"에 넣을 수 없는 값입니다."
+  },
+  {
+    "id": "app.orlu_plugin.settings.team_not_added.app_error",
+    "translation": "이 팀에 추가되지 않은 플러그인입니다."
+  },
+  {
+    "id": "app.orlu_plugin.settings.unknown_key.app_error",
+    "translation": "플러그인에 \"{{.Key}}\" 설정이 없습니다."
+  },
+  {
     "id": "app.oauth.update_app.find.app_error",
     "translation": "업데이트할 기존 앱을 찾을 수 없습니다."
   },

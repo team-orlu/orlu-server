@@ -9911,6 +9911,21 @@
     "description": "API error (409) when a refreshed plugin manifest requests new permissions or events; the admin must approve before it is applied."
   },
   {
+    "id": "app.orlu_plugin.settings.invalid_value.app_error",
+    "translation": "The value for the plugin setting \"{{.Key}}\" is not valid.",
+    "description": "API error when a plugin setting value does not match its type in the manifest: a bool must be true or false, and a select must be one of its options. {{.Key}} is the setting key."
+  },
+  {
+    "id": "app.orlu_plugin.settings.team_not_added.app_error",
+    "translation": "This plugin is not added to the team.",
+    "description": "API error when plugin settings are read or changed for a team the plugin's bot does not belong to."
+  },
+  {
+    "id": "app.orlu_plugin.settings.unknown_key.app_error",
+    "translation": "The plugin has no setting \"{{.Key}}\".",
+    "description": "API error when a plugin settings update names a key that is not in the plugin's manifest. {{.Key}} is the setting key."
+  },
+  {
     "id": "app.orlu_plugin.store.app_error",
     "translation": "Could not save or load the plugin.",
     "description": "API error when a database operation on plugins fails."
