@@ -21307,6 +21307,10 @@
     "defaultMessage": "Pin Icon",
     "description": "Accessible label (aria-label/title) of the pin icon used for pinned posts UI and empty-state illustrations."
   },
+  "generic_icons.plugins": {
+    "defaultMessage": "Plugins Icon",
+    "description": "Accessible title of the plugins tab icon in the team settings dialog."
+  },
   "generic_icons.preview": {
     "defaultMessage": "Eye Icon",
     "description": "Accessibility label for the eye icon on the message preview toggle button."
@@ -28515,6 +28519,10 @@
     "defaultMessage": "Info",
     "description": "Sidebar tab name in the team settings dialog for the team's name, description, and icon; compact space."
   },
+  "team_settings_modal.pluginsTab": {
+    "defaultMessage": "Plugins",
+    "description": "Sidebar tab name in the team settings dialog for the team plugin settings; compact space."
+  },
   "team_settings_modal.teamMembershipTab": {
     "defaultMessage": "Team Membership",
     "description": "Sidebar tab name in the team settings dialog for attribute-based team membership rules; compact space."
@@ -28710,6 +28718,26 @@
   "team_settings.openInviteDescription.groupConstrained": {
     "defaultMessage": "Members of this team are added and removed by linked groups.",
     "description": "Notice in team settings when team membership is managed by linked LDAP/AD groups; <link> tags wrap a documentation link."
+  },
+  "team_settings.plugins.empty": {
+    "defaultMessage": "No plugins have been added to this team.",
+    "description": "Shown in the team settings plugins tab when no plugin bot has been added to the team."
+  },
+  "team_settings.plugins.error": {
+    "defaultMessage": "Could not complete the request.",
+    "description": "Fallback error shown in the team settings plugins tab when a request fails without a server message."
+  },
+  "team_settings.plugins.select": {
+    "defaultMessage": "Plugin",
+    "description": "Label of the dropdown that picks which plugin to edit the team settings of."
+  },
+  "team_settings.plugins.status": {
+    "defaultMessage": "Status: {status}",
+    "description": "Shown for a plugin that is not enabled; {status} is its status such as Disabled."
+  },
+  "team_settings.plugins.title": {
+    "defaultMessage": "Plugins",
+    "description": "Heading of the plugins tab in the team settings dialog."
   },
   "team_settings.policy_editor.channel_selector.subtitle": {
     "defaultMessage": "Add channels that this membership policy will apply to.",

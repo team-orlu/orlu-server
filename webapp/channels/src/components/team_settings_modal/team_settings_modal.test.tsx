@@ -119,6 +119,22 @@ describe('components/team_settings_modal', () => {
         expect(infoButton).toBeDefined();
     });
 
+    test('should show the plugins tab only with the manage team permission', async () => {
+        const withPermission = {
+            ...baseState,
+            entities: {
+                ...baseState.entities,
+                roles: {roles: {team_user: {permissions: [Permissions.MANAGE_TEAM]}}},
+            },
+        };
+        const {unmount} = renderWithContext(<TeamSettingsModal {...baseProps}/>, withPermission);
+        expect(screen.getByRole('tab', {name: 'plugins'})).toBeInTheDocument();
+        unmount();
+
+        renderWithContext(<TeamSettingsModal {...baseProps}/>, baseState);
+        expect(screen.queryByRole('tab', {name: 'plugins'})).not.toBeInTheDocument();
+    });
+
     test('should warn on first close attempt with unsaved changes and stay open', async () => {
         renderWithContext(
             <TeamSettingsModal

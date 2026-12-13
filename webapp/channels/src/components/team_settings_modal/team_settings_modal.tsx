@@ -44,6 +44,9 @@ const TeamSettingsModal = ({isOpen, onExited, focusOriginElement}: Props) => {
     const canInviteUsers = useSelector((state: GlobalState) =>
         haveITeamPermission(state, teamId, Permissions.INVITE_USER),
     );
+    const canManageTeam = useSelector((state: GlobalState) =>
+        haveITeamPermission(state, teamId, Permissions.MANAGE_TEAM),
+    );
     const abacEnabled = useSelector(isChannelAccessControlEnabled);
     const teamMembershipAbacEnabled = useSelector(isTeamMembershipAccessControlEnabled);
     const isSystemAdmin = useSelector((state: GlobalState) =>
@@ -133,6 +136,13 @@ const TeamSettingsModal = ({isOpen, onExited, focusOriginElement}: Props) => {
             icon: 'icon icon-message-check-outline',
             iconTitle: formatMessage({id: 'generic_icons.access_rules', defaultMessage: 'Membership Policy Icon'}),
             display: abacEnabled && canManageTeamAccessRules,
+        },
+        {
+            name: 'plugins',
+            uiName: formatMessage({id: 'team_settings_modal.pluginsTab', defaultMessage: 'Plugins', description: 'Sidebar tab name in the team settings dialog for the team plugin settings; compact space.'}),
+            icon: 'icon icon-puzzle-outline',
+            iconTitle: formatMessage({id: 'generic_icons.plugins', defaultMessage: 'Plugins Icon', description: 'Accessible title of the plugins tab icon in the team settings dialog.'}),
+            display: canManageTeam,
         },
     ];
 
