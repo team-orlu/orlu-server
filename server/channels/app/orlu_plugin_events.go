@@ -8,7 +8,6 @@ import (
 	"errors"
 	"slices"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/team-orlu/orlu-server/server/channels/store"
@@ -19,8 +18,12 @@ import (
 )
 
 const (
-	orluPluginDeliveryBatch     = 20
-	orluPluginDeliveryMaxBatch  = 5
+	orluPluginDeliveryBatch    = 20
+	orluPluginDeliveryMaxBatch = 5
+	// orluPluginDeliveryWorkers caps the deliveries in flight on one server. It equals the most one tick could start
+	// before (Batch x MaxBatch), so fast plugins keep that throughput; the requests mostly wait on the network and hold
+	// a database connection only for their short store calls.
+	orluPluginDeliveryWorkers   = orluPluginDeliveryBatch * orluPluginDeliveryMaxBatch
 	orluPluginDeliveryInterval  = 5 * time.Second
 	orluPluginDeliveryRetention = 7 * 24 * time.Hour
 	orluPluginUnresponsiveAfter = 24 * time.Hour
@@ -113,73 +116,142 @@ func (a *App) enqueueOrluPluginEvent(rctx request.CTX, ev *model.OrluPluginEvent
 	return a.Srv().Store().OrluPlugin().EnqueueDeliveries(rctx, ds)
 }
 
-// processOrluPluginDeliveries sends deliveries due at now, a few batches at most, and returns how many plugins accepted.
-// The first batch runs at now; each later batch runs at now plus the time spent so far, so its lease and retry times
-// start when it is claimed. The drain stops after orluPluginDeliveryMaxBatch batches or one worker interval, so a hung
-// plugin delays the rest by one request timeout per tick and Shutdown waits at most that long. Once failing, a hung
-// plugin holds one slot per batch (see ClaimDueDeliveries), so the other plugins' rows still go out every tick.
+// orluPluginDeliveryPool counts this server's in-flight deliveries, in all and per plugin.
+type orluPluginDeliveryPool struct {
+	mu       sync.Mutex
+	total    int
+	byPlugin map[string]int
+}
+
+// reserve takes up to n free slots and returns how many it took.
+func (p *orluPluginDeliveryPool) reserve(n int) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	n = min(n, orluPluginDeliveryWorkers-p.total)
+	p.total += n
+	return n
+}
+
+func (p *orluPluginDeliveryPool) release(n int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.total -= n
+}
+
+func (p *orluPluginDeliveryPool) busy() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.total
+}
+
+// startRequest records a request to the plugin, or refuses when the plugin is failing and already has one open here.
+func (p *orluPluginDeliveryPool) startRequest(pluginID string, failing bool) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if failing && p.byPlugin[pluginID] > 0 {
+		return false
+	}
+	if p.byPlugin == nil {
+		p.byPlugin = map[string]int{}
+	}
+	p.byPlugin[pluginID]++
+	return true
+}
+
+func (p *orluPluginDeliveryPool) endRequest(pluginID string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.byPlugin[pluginID]--; p.byPlugin[pluginID] <= 0 {
+		delete(p.byPlugin, pluginID)
+	}
+}
+
+// processOrluPluginDeliveries claims due deliveries for the free slots of this server's pool, starts each one in its
+// own goroutine and returns how many it started, without waiting for any of them. A plugin that never answers holds
+// only the slots of its own open requests, so the other plugins' events keep going out every tick.
+// The first claim runs at now and each later one at now plus the time spent so far; each delivery records its outcome
+// at now plus the time elapsed since the pass began, which is the wall time in production.
+// The goroutines run under Srv().Go, so Shutdown cancels their requests and waits for them before closing the store.
 func (a *App) processOrluPluginDeliveries(rctx request.CTX, now int64) int {
-	// The lease outlasts a request, so a delivery still in flight is never claimed and sent again.
+	// The lease outlasts a request, so a delivery still in flight is never claimed and sent again, here or on another node.
 	leaseMs := (time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second + 30*time.Second).Milliseconds()
+	pool := &a.Srv().orluPluginDeliveries
 	start := time.Now()
-	var sent atomic.Int64
-	for i := 0; i < orluPluginDeliveryMaxBatch && time.Since(start) < orluPluginDeliveryInterval; i++ {
-		batchNow := now
-		if i > 0 {
-			batchNow = now + time.Since(start).Milliseconds()
+	clock := func() int64 { return now + time.Since(start).Milliseconds() }
+	started := 0
+	for i := range orluPluginDeliveryMaxBatch {
+		free := pool.reserve(orluPluginDeliveryBatch)
+		if free == 0 {
+			break
 		}
-		ds, err := a.Srv().Store().OrluPlugin().ClaimDueDeliveries(rctx, batchNow, orluPluginDeliveryBatch, leaseMs)
+		claimAt := now
+		if i > 0 {
+			claimAt = clock()
+		}
+		ds, err := a.Srv().Store().OrluPlugin().ClaimDueDeliveries(rctx, claimAt, free, leaseMs)
+		pool.release(free - len(ds))
 		if err != nil {
 			rctx.Logger().Warn("Failed to claim plugin event deliveries", mlog.Err(err))
 			break
 		}
-		// In parallel, so a whole batch finishes within one request timeout and stays inside its lease.
-		var wg sync.WaitGroup
 		for _, d := range ds {
-			wg.Go(func() {
-				if a.deliverOrluPluginEvent(rctx, d, batchNow) {
-					sent.Add(1)
-				}
+			a.Srv().Go(func() {
+				defer pool.release(1)
+				a.deliverOrluPluginEvent(rctx, d, clock)
 			})
 		}
-		wg.Wait()
-		if len(ds) < orluPluginDeliveryBatch {
+		started += len(ds)
+		if len(ds) < free {
 			break
 		}
 	}
-	return int(sent.Load())
+	return started
 }
 
-// deliverOrluPluginEvent sends one claimed delivery and records the outcome. It reports whether the plugin accepted it.
-func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelivery, now int64) bool {
+// deliverOrluPluginEvent sends one claimed delivery and records the outcome at clock().
+func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelivery, clock func() int64) {
 	ps := a.Srv().Store().OrluPlugin()
 	p, err := ps.Get(rctx, d.PluginId)
 	if err != nil {
 		if _, ok := errors.AsType[*store.ErrNotFound](err); !ok {
 			// Left pending: the lease expires and a later run tries again.
 			rctx.Logger().Warn("Failed to load plugin for an event delivery", mlog.String("plugin_id", d.PluginId), mlog.Err(err))
-			return false
+			return
 		}
 		// Queued after its plugin was deleted: nothing will ever take these rows.
 		if err := ps.DeletePendingDeliveries(rctx, d.PluginId); err != nil {
 			rctx.Logger().Warn("Failed to drop queued events of a deleted plugin", mlog.String("plugin_id", d.PluginId), mlog.Err(err))
 		}
-		return false
+		return
 	}
 	// Disabled (or lost its connection) after the event was queued: drop what is queued, as a disable does.
 	if !orluPluginActive(p) {
 		if err := ps.DeletePendingDeliveries(rctx, p.Id); err != nil {
 			rctx.Logger().Warn("Failed to drop queued plugin events", mlog.String("plugin_id", p.Id), mlog.Err(err))
 		}
-		return false
+		return
 	}
+	// A failing plugin gets one request at a time per server, so a hung one cannot fill the pool claim by claim.
+	// The row goes back to the queue as it was, without using up an attempt.
+	pool := &a.Srv().orluPluginDeliveries
+	if !pool.startRequest(p.Id, p.FailingSince > 0) {
+		if err := ps.ScheduleRetry(rctx, d.Id, d.Attempts, clock()); err != nil {
+			rctx.Logger().Warn("Failed to requeue a plugin event delivery", mlog.String("plugin_id", p.Id), mlog.Err(err))
+		}
+		return
+	}
+	defer pool.endRequest(p.Id)
 
 	resp, err := a.doOrluPluginRequest(rctx, p, p.Manifest.RootURL+"/orlu/events", []byte(d.Payload), true)
 	status := 0
 	if err == nil {
 		status = resp.StatusCode
 		_ = resp.Body.Close()
+	} else if a.Srv().Platform().GoContext().Err() != nil {
+		// Cancelled by Shutdown, not the plugin's fault: the lease expires and a later run sends it again.
+		return
 	}
+	now := clock()
 
 	if status >= 200 && status <= 299 {
 		if err := ps.MarkDelivered(rctx, d.Id, now); err != nil {
@@ -188,7 +260,7 @@ func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelive
 		if err := ps.RecordDeliverySuccess(rctx, p.Id); err != nil {
 			rctx.Logger().Warn("Failed to clear plugin failing state", mlog.String("plugin_id", p.Id), mlog.Err(err))
 		}
-		return true
+		return
 	}
 
 	rctx.Logger().Debug("Plugin event delivery failed", mlog.String("plugin_id", p.Id), mlog.Int("status", status), mlog.Err(err))
@@ -210,7 +282,6 @@ func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelive
 		rctx.Logger().Warn("Plugin marked unresponsive", mlog.String("plugin_id", p.Id), mlog.String("status", model.OrluPluginStatusUnresponsive))
 		a.notifyAdminsOrluPluginUnresponsive(rctx, p)
 	}
-	return false
 }
 
 // notifyAdminsOrluPluginUnresponsive DMs every system admin from the system bot.

@@ -6,8 +6,10 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -81,6 +83,20 @@ func orluTestPendingCount(t *testing.T, th *TestHelper, pluginID string) int {
 	t.Helper()
 	var n int
 	require.NoError(t, th.SQLStore.GetMaster().Get(&n, "SELECT count(*) FROM orlupluginDeliveries WHERE pluginid=$1 AND status='pending'", pluginID))
+	return n
+}
+
+// waitOrluTestDeliveries waits until no delivery is in flight on th's server.
+func waitOrluTestDeliveries(t *testing.T, th *TestHelper) {
+	t.Helper()
+	require.Eventually(t, func() bool { return th.App.Srv().orluPluginDeliveries.busy() == 0 }, 10*time.Second, 5*time.Millisecond)
+}
+
+// runOrluTestDeliveries runs one worker pass and waits for the deliveries it started.
+func runOrluTestDeliveries(t *testing.T, th *TestHelper, now int64) int {
+	t.Helper()
+	n := th.App.processOrluPluginDeliveries(th.Context, now)
+	waitOrluTestDeliveries(t, th)
 	return n
 }
 
@@ -302,7 +318,7 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 		ev := orluTestPostEvent(channel, th.BasicUser.Id)
 		require.NoError(t, th.App.enqueueOrluPluginEvent(th.Context, ev, ""))
 
-		assert.GreaterOrEqual(t, th.App.processOrluPluginDeliveries(th.Context, model.GetMillis()), 1)
+		assert.GreaterOrEqual(t, runOrluTestDeliveries(t, th, model.GetMillis()), 1)
 
 		reqs := tp.eventRequests(ev.Id)
 		require.Len(t, reqs, 1)
@@ -334,11 +350,11 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 		}
 		before := countRequests()
 
-		assert.Equal(t, limit, th.App.processOrluPluginDeliveries(th.Context, now))
+		assert.Equal(t, limit, runOrluTestDeliveries(t, th, now))
 		assert.Equal(t, limit, countRequests()-before)
 		assert.Equal(t, 3, orluTestPendingCount(t, th, p.Id), "the rest waits for the next run")
 
-		assert.Equal(t, 3, th.App.processOrluPluginDeliveries(th.Context, now))
+		assert.Equal(t, 3, runOrluTestDeliveries(t, th, now))
 		assert.Zero(t, orluTestPendingCount(t, th, p.Id))
 	})
 
@@ -348,7 +364,7 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 			{PluginId: gone, Payload: `{"id":"a","type":"post_created"}`, NextAttemptAt: 1},
 			{PluginId: gone, Payload: `{"id":"b","type":"post_created"}`, NextAttemptAt: 1 << 50},
 		}))
-		th.App.processOrluPluginDeliveries(th.Context, model.GetMillis())
+		runOrluTestDeliveries(t, th, model.GetMillis())
 		assert.Zero(t, orluTestPendingCount(t, th, gone))
 	})
 
@@ -359,19 +375,21 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 
 		now := model.GetMillis()
 		for i, wait := range model.OrluPluginRetrySchedule {
-			th.App.processOrluPluginDeliveries(th.Context, now)
+			runOrluTestDeliveries(t, th, now)
 			rows := orluTestDeliveries(t, th, p.Id, ev.Id)
 			require.Len(t, rows, 1)
 			assert.Equal(t, model.OrluPluginDeliveryStatusPending, rows[0].Status, "attempt %d", i+1)
 			assert.Equal(t, i+1, rows[0].Attempts)
-			assert.Equal(t, now+wait.Milliseconds(), rows[0].NextAttemptAt)
+			// Counted from when the attempt ended, which is now plus the request's few milliseconds.
+			assert.InDelta(t, now+wait.Milliseconds(), rows[0].NextAttemptAt, 2000)
+			assert.GreaterOrEqual(t, rows[0].NextAttemptAt, now+wait.Milliseconds())
 
 			// Not due yet: nothing is sent.
-			th.App.processOrluPluginDeliveries(th.Context, now+wait.Milliseconds()-1)
+			runOrluTestDeliveries(t, th, rows[0].NextAttemptAt-1)
 			assert.Len(t, tp.eventRequests(ev.Id), i+1)
-			now += wait.Milliseconds()
+			now = rows[0].NextAttemptAt
 		}
-		th.App.processOrluPluginDeliveries(th.Context, now)
+		runOrluTestDeliveries(t, th, now)
 		rows := orluTestDeliveries(t, th, p.Id, ev.Id)
 		require.Len(t, rows, 1)
 		assert.Equal(t, model.OrluPluginDeliveryStatusFailed, rows[0].Status)
@@ -399,7 +417,7 @@ func TestOrluPluginDeliveriesDroppedOnDisable(t *testing.T) {
 	_, appErr := th.App.DisableOrluPlugin(th.Context, p.Id)
 	require.Nil(t, appErr)
 
-	th.App.processOrluPluginDeliveries(th.Context, model.GetMillis())
+	runOrluTestDeliveries(t, th, model.GetMillis())
 	assert.Empty(t, tp.eventRequests(ev.Id))
 	assert.Empty(t, orluTestDeliveries(t, th, p.Id, ev.Id))
 
@@ -415,7 +433,7 @@ func TestOrluPluginDeliveriesDroppedOnDisable(t *testing.T) {
 		_, appErr = th.App.updateOrluPlugin(th.Context, p)
 		require.Nil(t, appErr)
 
-		th.App.processOrluPluginDeliveries(th.Context, model.GetMillis())
+		runOrluTestDeliveries(t, th, model.GetMillis())
 		assert.Empty(t, tp.eventRequests(ev.Id))
 		assert.Empty(t, orluTestDeliveries(t, th, p.Id, ev.Id))
 	})
@@ -454,7 +472,7 @@ func TestOrluPluginUnresponsive(t *testing.T) {
 	ev := orluTestPostEvent(channel, th.BasicUser.Id)
 	require.NoError(t, th.App.enqueueOrluPluginEvent(th.Context, ev, ""))
 	now := model.GetMillis()
-	th.App.processOrluPluginDeliveries(th.Context, now)
+	runOrluTestDeliveries(t, th, now)
 	require.Len(t, tp.eventRequests(ev.Id), 1)
 
 	got, appErr := th.App.GetOrluPlugin(th.Context, p.Id)
@@ -463,18 +481,111 @@ func TestOrluPluginUnresponsive(t *testing.T) {
 	assert.Equal(t, 1, notices())
 
 	// Still failing: no second notice, and unresponsive plugins keep getting retries.
-	now += model.OrluPluginRetrySchedule[0].Milliseconds()
-	th.App.processOrluPluginDeliveries(th.Context, now)
+	nextAttempt := func() int64 { return orluTestDeliveries(t, th, p.Id, ev.Id)[0].NextAttemptAt }
+	runOrluTestDeliveries(t, th, nextAttempt())
 	assert.Len(t, tp.eventRequests(ev.Id), 2)
 	assert.Equal(t, 1, notices())
 
 	tp.set(func(tp *orluTestPlugin) { tp.eventsStatus = http.StatusOK })
-	now += model.OrluPluginRetrySchedule[1].Milliseconds()
-	th.App.processOrluPluginDeliveries(th.Context, now)
+	runOrluTestDeliveries(t, th, nextAttempt())
 
 	got, appErr = th.App.GetOrluPlugin(th.Context, p.Id)
 	require.Nil(t, appErr)
 	assert.Equal(t, model.OrluPluginStatusEnabled, got.Status)
 	assert.Zero(t, got.FailingSince)
 	assert.Equal(t, 1, notices())
+}
+
+// newOrluHungPluginServer accepts every request and answers none until the test ends or the request is cancelled.
+// It returns the server URL and the number of requests open right now.
+func newOrluHungPluginServer(t *testing.T) (string, *atomic.Int32) {
+	t.Helper()
+	release := make(chan struct{})
+	var open atomic.Int32
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		open.Add(1)
+		defer open.Add(-1)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	t.Cleanup(hs.Close)
+	t.Cleanup(func() { close(release) }) // runs first, so Close does not wait on the open requests
+	return hs.URL, &open
+}
+
+// pointOrluTestPlugin sends p's requests to rootURL and sets its failing streak.
+func pointOrluTestPlugin(t *testing.T, th *TestHelper, p *model.OrluPlugin, rootURL string, failingSince int64) {
+	t.Helper()
+	stored, appErr := th.App.GetOrluPlugin(th.Context, p.Id)
+	require.Nil(t, appErr)
+	stored.Manifest.RootURL = rootURL
+	stored.FailingSince = failingSince
+	_, appErr = th.App.updateOrluPlugin(th.Context, stored)
+	require.Nil(t, appErr)
+}
+
+// orluTestTick runs one worker pass and fails if it does not return promptly.
+func orluTestTick(t *testing.T, th *TestHelper, now int64) int {
+	t.Helper()
+	done := make(chan int, 1)
+	go func() { done <- th.App.processOrluPluginDeliveries(th.Context, now) }()
+	select {
+	case n := <-done:
+		return n
+	case <-time.After(5 * time.Second):
+		require.FailNow(t, "the worker pass waited on a plugin that does not answer")
+		return 0
+	}
+}
+
+// A plugin that takes the connection and never answers must not hold up the other plugins' events.
+func TestOrluPluginDeliveriesHungPlugin(t *testing.T) {
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	perms, events := []string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated}
+	channel := th.CreateChannel(t, th.BasicTeam)
+	tp := newOrluTestPlugin(t, orluTestPluginID())
+	healthy := installOrluEventTestPlugin(t, th, tp, th.BasicTeam.Id, perms, events)
+	addOrluTestBotToChannel(t, th, healthy, channel)
+	hung := installOrluEventTestPlugin(t, th, newOrluTestPlugin(t, orluTestPluginID()), th.BasicTeam.Id, perms, events)
+	addOrluTestBotToChannel(t, th, hung, channel)
+
+	hungURL, open := newOrluHungPluginServer(t)
+	pointOrluTestPlugin(t, th, hung, hungURL, model.GetMillis()-time.Minute.Milliseconds())
+	clearOrluPluginQueue(t, th)
+
+	for i := range 3 {
+		ev := orluTestPostEvent(channel, th.BasicUser.Id)
+		require.NoError(t, th.App.enqueueOrluPluginEvent(th.Context, ev, ""))
+		orluTestTick(t, th, model.GetMillis())
+		require.Eventually(t, func() bool { return len(tp.eventRequests(ev.Id)) == 1 }, 5*time.Second, 10*time.Millisecond, "event %d", i)
+	}
+	require.Eventually(t, func() bool { return open.Load() == 1 }, 5*time.Second, 10*time.Millisecond)
+	assert.Never(t, func() bool { return open.Load() > 1 }, 300*time.Millisecond, 10*time.Millisecond,
+		"a failing plugin has one request in flight per server")
+	assert.Equal(t, 3, orluTestPendingCount(t, th, hung.Id), "its other events wait in the queue")
+}
+
+func TestOrluPluginDeliveriesPoolBound(t *testing.T) {
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	p := installOrluEventTestPlugin(t, th, newOrluTestPlugin(t, orluTestPluginID()), th.BasicTeam.Id,
+		[]string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated})
+	hungURL, open := newOrluHungPluginServer(t)
+	// Not failing, so nothing but the pool limits how many of its requests are open at once.
+	pointOrluTestPlugin(t, th, p, hungURL, 0)
+	clearOrluPluginQueue(t, th)
+
+	now := model.GetMillis()
+	ds := make([]*model.OrluPluginDelivery, 0, orluPluginDeliveryWorkers+5)
+	for range orluPluginDeliveryWorkers + 5 {
+		ds = append(ds, &model.OrluPluginDelivery{PluginId: p.Id, Payload: `{"id":"` + model.NewId() + `","type":"post_created"}`, NextAttemptAt: now})
+	}
+	require.NoError(t, th.App.Srv().Store().OrluPlugin().EnqueueDeliveries(th.Context, ds))
+
+	assert.Equal(t, orluPluginDeliveryWorkers, orluTestTick(t, th, now))
+	require.Eventually(t, func() bool { return open.Load() == orluPluginDeliveryWorkers }, 10*time.Second, 10*time.Millisecond)
+	assert.Zero(t, orluTestTick(t, th, now), "a full pool claims nothing")
+	assert.Never(t, func() bool { return open.Load() > orluPluginDeliveryWorkers }, 300*time.Millisecond, 10*time.Millisecond)
+	assert.Equal(t, orluPluginDeliveryWorkers+5, orluTestPendingCount(t, th, p.Id), "the rest stays queued")
 }

@@ -91,6 +91,7 @@ type Server struct {
 	huddleSweeperTask *model.ScheduledTask
 
 	orluPluginDeliveryTask *model.ScheduledTask
+	orluPluginDeliveries   orluPluginDeliveryPool
 
 	// LocalRouter is the starting point for all the local UNIX socket
 	// requests to the server
