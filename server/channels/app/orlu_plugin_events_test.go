@@ -253,6 +253,34 @@ func TestOrluPluginEventsHooks(t *testing.T) {
 	assert.Len(t, queued(model.OrluPluginEventPostCreated), 2, "only the two user posts")
 }
 
+// Space backing channels are internal, so joining and leaving them is never announced.
+func TestOrluPluginEventsSpaceMembership(t *testing.T) {
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	tp := newOrluTestPlugin(t, orluTestPluginID())
+	p := installOrluEventTestPlugin(t, th, tp, th.BasicTeam.Id,
+		[]string{model.OrluPluginPermReadMembershipEvents},
+		[]string{model.OrluPluginEventUserJoinedChannel, model.OrluPluginEventUserLeftChannel, model.OrluPluginEventBotAddedToChannel})
+
+	space, err := th.App.Srv().Store().Channel().Save(th.Context, &model.Channel{
+		TeamId: th.BasicTeam.Id, DisplayName: "Space", Name: "space-" + model.NewId(), Type: model.ChannelTypeSpace,
+	}, -1)
+	require.NoError(t, err)
+	addOrluTestBotToChannel(t, th, p, space)
+	th.AddUserToChannel(t, th.BasicUser2, space)
+	require.Nil(t, th.App.RemoveUserFromChannel(th.Context, th.BasicUser2.Id, th.BasicUser.Id, space))
+
+	// A join in a normal channel, emitted after the space changes, marks when they would have been queued.
+	channel := th.CreateChannel(t, th.BasicTeam)
+	addOrluTestBotToChannel(t, th, p, channel)
+	count := func(channelID string) int {
+		var n int
+		require.NoError(t, th.SQLStore.GetMaster().Get(&n, "SELECT COUNT(*) FROM orlupluginDeliveries WHERE pluginid=$1 AND payload->>'channel_id'=$2", p.Id, channelID))
+		return n
+	}
+	require.Eventually(t, func() bool { return count(channel.Id) > 0 }, 5*time.Second, 20*time.Millisecond)
+	assert.Zero(t, count(space.Id))
+}
+
 func requireOrluSignedEvent(t *testing.T, p *model.OrluPlugin, req orluTestEventRequest) {
 	t.Helper()
 	assert.Equal(t, p.Id, req.header.Get("X-Orlu-Plugin-Id"))
