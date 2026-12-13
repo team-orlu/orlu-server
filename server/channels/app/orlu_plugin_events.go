@@ -116,7 +116,8 @@ func (a *App) enqueueOrluPluginEvent(rctx request.CTX, ev *model.OrluPluginEvent
 // processOrluPluginDeliveries sends deliveries due at now, a few batches at most, and returns how many plugins accepted.
 // The first batch runs at now; each later batch runs at now plus the time spent so far, so its lease and retry times
 // start when it is claimed. The drain stops after orluPluginDeliveryMaxBatch batches or one worker interval, so a hung
-// plugin delays the rest by one request timeout per tick and Shutdown waits at most that long.
+// plugin delays the rest by one request timeout per tick and Shutdown waits at most that long. Once failing, a hung
+// plugin holds one slot per batch (see ClaimDueDeliveries), so the other plugins' rows still go out every tick.
 func (a *App) processOrluPluginDeliveries(rctx request.CTX, now int64) int {
 	// The lease outlasts a request, so a delivery still in flight is never claimed and sent again.
 	leaseMs := (time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second + 30*time.Second).Milliseconds()

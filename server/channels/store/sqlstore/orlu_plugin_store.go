@@ -224,11 +224,22 @@ func (s *SqlOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.Orl
 }
 
 // ClaimDueDeliveries picks and leases in one statement; SKIP LOCKED lets concurrent workers claim disjoint rows.
+// The batch is shared round-robin: every plugin's oldest due row comes before any plugin's second, so one plugin's
+// backlog cannot crowd out the others. A failing plugin gets one row per claim, so its slow requests take one slot.
+// The window function ranks candidates in a CTE because Postgres refuses FOR UPDATE beside one; the locking
+// select checks status and due time again, so a row another worker leased meanwhile is not taken twice.
 func (s *SqlOrluPluginStore) ClaimDueDeliveries(rctx request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error) {
 	var ds []*model.OrluPluginDelivery
 	err := s.GetMaster().DB().SelectContext(rctx.Context(), &ds,
-		"UPDATE orlupluginDeliveries SET nextattemptat=$1 WHERE id IN ("+
-			"SELECT id FROM orlupluginDeliveries WHERE status='pending' AND nextattemptat<=$2 ORDER BY nextattemptat LIMIT $3 FOR UPDATE SKIP LOCKED"+
+		"WITH ranked AS ("+
+			"SELECT d.id, ROW_NUMBER() OVER (PARTITION BY d.pluginid ORDER BY d.nextattemptat, d.id) AS rn, COALESCE(p.failingsince, 0) AS failingsince "+
+			"FROM orlupluginDeliveries d LEFT JOIN orluplugins p ON p.id=d.pluginid "+
+			"WHERE d.status='pending' AND d.nextattemptat<=$2"+
+			") "+
+			"UPDATE orlupluginDeliveries SET nextattemptat=$1 WHERE id IN ("+
+			"SELECT d.id FROM orlupluginDeliveries d JOIN ranked c ON c.id=d.id "+
+			"WHERE d.status='pending' AND d.nextattemptat<=$2 AND (c.failingsince=0 OR c.rn=1) "+
+			"ORDER BY c.rn, d.nextattemptat LIMIT $3 FOR UPDATE OF d SKIP LOCKED"+
 			") RETURNING "+orluDeliveryFields, now+leaseMs, now, limit)
 	return ds, err
 }

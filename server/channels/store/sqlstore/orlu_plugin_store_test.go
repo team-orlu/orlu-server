@@ -188,6 +188,63 @@ func TestOrluPluginStore(t *testing.T) {
 		require.Zero(t, d)
 	})
 
+	t.Run("ClaimSharesBatchAcrossPlugins", func(t *testing.T) {
+		count := func(ds []*model.OrluPluginDelivery, pluginID string) int {
+			n := 0
+			for _, d := range ds {
+				if d.PluginId == pluginID {
+					n++
+				}
+			}
+			return n
+		}
+		enqueue := func(busy, quiet *model.OrluPlugin) {
+			busyAt := make([]int64, 30)
+			for i := range busyAt {
+				busyAt[i] = int64(10 + i)
+			}
+			require.NoError(t, ps.EnqueueDeliveries(r, deliveries(busy.Id, busyAt...)))
+			// Due later than every busy row, so ordering by due time alone would leave them out.
+			require.NoError(t, ps.EnqueueDeliveries(r, deliveries(quiet.Id, 50, 51, 52)))
+		}
+
+		t.Run("a busy plugin leaves room for others", func(t *testing.T) {
+			busy, quiet := newPlugin(), newPlugin()
+			enqueue(busy, quiet)
+			claimed, err := ps.ClaimDueDeliveries(r, 1000, 10, 30000)
+			require.NoError(t, err)
+			require.Equal(t, 3, count(claimed, quiet.Id))
+			require.Equal(t, 7, count(claimed, busy.Id))
+			require.NoError(t, ps.DeletePendingDeliveries(r, busy.Id))
+			require.NoError(t, ps.DeletePendingDeliveries(r, quiet.Id))
+		})
+
+		t.Run("a busy plugin alone fills the batch", func(t *testing.T) {
+			busy := newPlugin()
+			require.NoError(t, ps.EnqueueDeliveries(r, deliveries(busy.Id, 10, 11, 12, 13, 14)))
+			claimed, err := ps.ClaimDueDeliveries(r, 1000, 4, 30000)
+			require.NoError(t, err)
+			require.Equal(t, 4, count(claimed, busy.Id))
+			require.NoError(t, ps.DeletePendingDeliveries(r, busy.Id))
+		})
+
+		t.Run("a failing plugin gets one row per claim", func(t *testing.T) {
+			busy, quiet := newPlugin(), newPlugin()
+			enqueue(busy, quiet)
+			_, err := ps.RecordDeliveryFailure(r, busy.Id, 1000, 0)
+			require.NoError(t, err)
+			claimed, err := ps.ClaimDueDeliveries(r, 1000, 10, 30000)
+			require.NoError(t, err)
+			require.Equal(t, 1, count(claimed, busy.Id))
+			require.Equal(t, 3, count(claimed, quiet.Id))
+			again, err := ps.ClaimDueDeliveries(r, 1000, 10, 30000)
+			require.NoError(t, err)
+			require.Equal(t, 1, count(again, busy.Id))
+			require.NoError(t, ps.DeletePendingDeliveries(r, busy.Id))
+			require.NoError(t, ps.DeletePendingDeliveries(r, quiet.Id))
+		})
+	})
+
 	t.Run("DeliveryHealth", func(t *testing.T) {
 		p := newPlugin()
 		get := func() *model.OrluPlugin {
