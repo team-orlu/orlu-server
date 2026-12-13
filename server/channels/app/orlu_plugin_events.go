@@ -20,6 +20,7 @@ import (
 
 const (
 	orluPluginDeliveryBatch     = 20
+	orluPluginDeliveryMaxBatch  = 5
 	orluPluginDeliveryInterval  = 5 * time.Second
 	orluPluginDeliveryRetention = 7 * 24 * time.Hour
 	orluPluginUnresponsiveAfter = 24 * time.Hour
@@ -113,13 +114,21 @@ func (a *App) enqueueOrluPluginEvent(rctx request.CTX, ev *model.OrluPluginEvent
 	return a.Srv().Store().OrluPlugin().EnqueueDeliveries(rctx, ds)
 }
 
-// processOrluPluginDeliveries sends every delivery due at now and returns how many plugins accepted.
+// processOrluPluginDeliveries sends deliveries due at now, a few batches at most, and returns how many plugins accepted.
+// The first batch runs at now; each later batch runs at now plus the time spent so far, so its lease and retry times
+// start when it is claimed. The drain stops after orluPluginDeliveryMaxBatch batches or one worker interval, so a hung
+// plugin delays the rest by one request timeout per tick and Shutdown waits at most that long.
 func (a *App) processOrluPluginDeliveries(rctx request.CTX, now int64) int {
 	// The lease outlasts a request, so a delivery still in flight is never claimed and sent again.
 	leaseMs := (time.Duration(*a.Config().ServiceSettings.OutgoingIntegrationRequestsTimeout)*time.Second + 30*time.Second).Milliseconds()
+	start := time.Now()
 	var sent atomic.Int64
-	for {
-		ds, err := a.Srv().Store().OrluPlugin().ClaimDueDeliveries(rctx, now, orluPluginDeliveryBatch, leaseMs)
+	for i := 0; i < orluPluginDeliveryMaxBatch && time.Since(start) < orluPluginDeliveryInterval; i++ {
+		batchNow := now
+		if i > 0 {
+			batchNow = now + time.Since(start).Milliseconds()
+		}
+		ds, err := a.Srv().Store().OrluPlugin().ClaimDueDeliveries(rctx, batchNow, orluPluginDeliveryBatch, leaseMs)
 		if err != nil {
 			rctx.Logger().Warn("Failed to claim plugin event deliveries", mlog.Err(err))
 			break
@@ -128,7 +137,7 @@ func (a *App) processOrluPluginDeliveries(rctx request.CTX, now int64) int {
 		var wg sync.WaitGroup
 		for _, d := range ds {
 			wg.Go(func() {
-				if a.deliverOrluPluginEvent(rctx, d, now) {
+				if a.deliverOrluPluginEvent(rctx, d, batchNow) {
 					sent.Add(1)
 				}
 			})
@@ -150,6 +159,11 @@ func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelive
 		if !errors.As(err, &nfErr) {
 			// Left pending: the lease expires and a later run tries again.
 			rctx.Logger().Warn("Failed to load plugin for an event delivery", mlog.String("plugin_id", d.PluginId), mlog.Err(err))
+			return false
+		}
+		// Queued after its plugin was deleted: nothing will ever take these rows.
+		if err := ps.DeletePendingDeliveries(rctx, d.PluginId); err != nil {
+			rctx.Logger().Warn("Failed to drop queued events of a deleted plugin", mlog.String("plugin_id", d.PluginId), mlog.Err(err))
 		}
 		return false
 	}

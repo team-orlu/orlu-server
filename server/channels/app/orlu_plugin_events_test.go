@@ -70,6 +70,20 @@ func orluTestPostEvent(channel *model.Channel, userID string) *model.OrluPluginE
 	}
 }
 
+// clearOrluPluginQueue drops pending rows left by earlier tests, so a test's own rows are claimed in its first batch.
+func clearOrluPluginQueue(t *testing.T, th *TestHelper) {
+	t.Helper()
+	_, err := th.SQLStore.GetMaster().Exec("DELETE FROM orlupluginDeliveries WHERE status='pending'")
+	require.NoError(t, err)
+}
+
+func orluTestPendingCount(t *testing.T, th *TestHelper, pluginID string) int {
+	t.Helper()
+	var n int
+	require.NoError(t, th.SQLStore.GetMaster().Get(&n, "SELECT count(*) FROM orlupluginDeliveries WHERE pluginid=$1 AND status='pending'", pluginID))
+	return n
+}
+
 func addOrluTestBotToChannel(t *testing.T, th *TestHelper, p *model.OrluPlugin, channel *model.Channel) {
 	t.Helper()
 	_, appErr := th.App.AddChannelMember(th.Context, p.BotUserId, channel, ChannelMemberOpts{})
@@ -254,6 +268,7 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 		[]string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated})
 	channel := th.CreateChannel(t, th.BasicTeam)
 	addOrluTestBotToChannel(t, th, p, channel)
+	clearOrluPluginQueue(t, th)
 
 	t.Run("2xx is delivered", func(t *testing.T) {
 		ev := orluTestPostEvent(channel, th.BasicUser.Id)
@@ -273,6 +288,40 @@ func TestProcessOrluPluginDeliveries(t *testing.T) {
 		rows := orluTestDeliveries(t, th, p.Id, ev.Id)
 		require.Len(t, rows, 1)
 		assert.Equal(t, model.OrluPluginDeliveryStatusDelivered, rows[0].Status)
+	})
+
+	t.Run("one run drains a bounded number of batches", func(t *testing.T) {
+		clearOrluPluginQueue(t, th)
+		limit := orluPluginDeliveryBatch * orluPluginDeliveryMaxBatch
+		now := model.GetMillis()
+		ds := make([]*model.OrluPluginDelivery, 0, limit+3)
+		for range limit + 3 {
+			ds = append(ds, &model.OrluPluginDelivery{PluginId: p.Id, Payload: `{"id":"` + model.NewId() + `","type":"post_created"}`, NextAttemptAt: now})
+		}
+		require.NoError(t, th.App.Srv().Store().OrluPlugin().EnqueueDeliveries(th.Context, ds))
+		countRequests := func() int {
+			tp.mu.Lock()
+			defer tp.mu.Unlock()
+			return len(tp.events)
+		}
+		before := countRequests()
+
+		assert.Equal(t, limit, th.App.processOrluPluginDeliveries(th.Context, now))
+		assert.Equal(t, limit, countRequests()-before)
+		assert.Equal(t, 3, orluTestPendingCount(t, th, p.Id), "the rest waits for the next run")
+
+		assert.Equal(t, 3, th.App.processOrluPluginDeliveries(th.Context, now))
+		assert.Zero(t, orluTestPendingCount(t, th, p.Id))
+	})
+
+	t.Run("rows of a deleted plugin are dropped", func(t *testing.T) {
+		gone := model.NewId()
+		require.NoError(t, th.App.Srv().Store().OrluPlugin().EnqueueDeliveries(th.Context, []*model.OrluPluginDelivery{
+			{PluginId: gone, Payload: `{"id":"a","type":"post_created"}`, NextAttemptAt: 1},
+			{PluginId: gone, Payload: `{"id":"b","type":"post_created"}`, NextAttemptAt: 1 << 50},
+		}))
+		th.App.processOrluPluginDeliveries(th.Context, model.GetMillis())
+		assert.Zero(t, orluTestPendingCount(t, th, gone))
 	})
 
 	t.Run("failures retry on the schedule, then fail", func(t *testing.T) {
@@ -315,6 +364,7 @@ func TestOrluPluginDeliveriesDroppedOnDisable(t *testing.T) {
 		[]string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated})
 	channel := th.CreateChannel(t, th.BasicTeam)
 	addOrluTestBotToChannel(t, th, p, channel)
+	clearOrluPluginQueue(t, th)
 
 	ev := orluTestPostEvent(channel, th.BasicUser.Id)
 	require.NoError(t, th.App.enqueueOrluPluginEvent(th.Context, ev, ""))
@@ -350,6 +400,7 @@ func TestOrluPluginUnresponsive(t *testing.T) {
 		[]string{model.OrluPluginPermReadChannelEvents}, []string{model.OrluPluginEventPostCreated})
 	channel := th.CreateChannel(t, th.BasicTeam)
 	addOrluTestBotToChannel(t, th, p, channel)
+	clearOrluPluginQueue(t, th)
 
 	p.FailingSince = model.GetMillis() - (25 * time.Hour).Milliseconds()
 	_, appErr := th.App.updateOrluPlugin(th.Context, p)
