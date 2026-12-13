@@ -63,8 +63,7 @@ func (a *App) resolveOrluPluginDialogURL(rctx request.CTX, url string) (string, 
 
 	d, err := a.Srv().Store().OrluPlugin().GetDialog(rctx, id, model.GetMillis())
 	if err != nil {
-		var nfErr *store.ErrNotFound
-		if errors.As(err, &nfErr) {
+		if _, ok := errors.AsType[*store.ErrNotFound](err); ok {
 			return "", nil, invalid("unknown or expired dialog", err)
 		}
 		return "", nil, orluPluginStoreError("resolveOrluPluginDialogURL", err)

@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS OrluPluginDeliveries (
     CreateAt bigint NOT NULL,
     UpdateAt bigint NOT NULL
 );
+-- concurrentIndex:ignore the table is created in this migration and is still empty, so there is no DML to block
 CREATE INDEX IF NOT EXISTS idx_orlu_plugin_deliveries_pending ON OrluPluginDeliveries(NextAttemptAt) WHERE Status='pending';
+-- concurrentIndex:ignore the table is created in this migration and is still empty, so there is no DML to block
 CREATE INDEX IF NOT EXISTS idx_orlu_plugin_deliveries_plugin ON OrluPluginDeliveries(PluginId);
 
 CREATE TABLE IF NOT EXISTS OrluPluginDialogs (

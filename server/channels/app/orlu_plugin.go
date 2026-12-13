@@ -21,8 +21,7 @@ import (
 
 // orluPluginStoreError turns a store error into an AppError, 404 for a missing plugin.
 func orluPluginStoreError(where string, err error) *model.AppError {
-	var nfErr *store.ErrNotFound
-	if errors.As(err, &nfErr) {
+	if _, ok := errors.AsType[*store.ErrNotFound](err); ok {
 		return model.NewAppError(where, "app.orlu_plugin.not_found.app_error", nil, "", http.StatusNotFound).Wrap(err)
 	}
 	return model.NewAppError(where, "app.orlu_plugin.store.app_error", nil, "", http.StatusInternalServerError).Wrap(err)
@@ -57,8 +56,7 @@ func (a *App) GetOrluPluginDeliveryCounts(rctx request.CTX, id string, since int
 func (a *App) GetOrluPluginForBot(rctx request.CTX, botUserID string) (*model.OrluPlugin, *model.AppError) {
 	p, err := a.Srv().Store().OrluPlugin().GetByBotUserId(rctx, botUserID)
 	if err != nil {
-		var nfErr *store.ErrNotFound
-		if errors.As(err, &nfErr) {
+		if _, ok := errors.AsType[*store.ErrNotFound](err); ok {
 			return nil, nil
 		}
 		return nil, orluPluginStoreError("GetOrluPluginForBot", err)
@@ -124,8 +122,7 @@ func (a *App) orluPluginBotUsername(manifestID string) (string, *model.AppError)
 	name := base
 	for i := 2; ; i++ {
 		_, err := a.Srv().Store().User().GetByUsername(name)
-		var nfErr *store.ErrNotFound
-		if errors.As(err, &nfErr) {
+		if _, ok := errors.AsType[*store.ErrNotFound](err); ok {
 			return name, nil
 		}
 		if err != nil {
@@ -152,10 +149,9 @@ func (a *App) InstallOrluPlugin(rctx request.CTX, manifestURL string, teamIDs []
 	}
 
 	_, err := a.Srv().Store().OrluPlugin().GetByManifestId(rctx, m.Id)
-	var nfErr *store.ErrNotFound
 	if err == nil {
 		return nil, model.NewAppError("InstallOrluPlugin", "app.orlu_plugin.install.duplicate.app_error", nil, "manifest_id="+m.Id, http.StatusConflict)
-	} else if !errors.As(err, &nfErr) {
+	} else if _, ok := errors.AsType[*store.ErrNotFound](err); !ok {
 		return nil, orluPluginStoreError("InstallOrluPlugin", err)
 	}
 
@@ -212,8 +208,7 @@ func (a *App) InstallOrluPlugin(rctx request.CTX, manifestURL string, teamIDs []
 		CreatorId:   creatorID,
 	})
 	if err != nil {
-		var cErr *store.ErrConflict
-		if errors.As(err, &cErr) {
+		if _, ok := errors.AsType[*store.ErrConflict](err); ok {
 			return rollback(model.NewAppError("InstallOrluPlugin", "app.orlu_plugin.install.duplicate.app_error", nil, "manifest_id="+m.Id, http.StatusConflict).Wrap(err))
 		}
 		return rollback(orluPluginStoreError("InstallOrluPlugin", err))

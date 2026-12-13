@@ -85,8 +85,7 @@ func (a *App) enqueueOrluPluginEvent(rctx request.CTX, ev *model.OrluPluginEvent
 			continue
 		}
 		if _, err := a.Srv().Store().Channel().GetMember(rctx, ev.ChannelId, p.BotUserId); err != nil {
-			var nfErr *store.ErrNotFound
-			if !errors.As(err, &nfErr) {
+			if _, ok := errors.AsType[*store.ErrNotFound](err); !ok {
 				return err
 			}
 			continue
@@ -155,8 +154,7 @@ func (a *App) deliverOrluPluginEvent(rctx request.CTX, d *model.OrluPluginDelive
 	ps := a.Srv().Store().OrluPlugin()
 	p, err := ps.Get(rctx, d.PluginId)
 	if err != nil {
-		var nfErr *store.ErrNotFound
-		if !errors.As(err, &nfErr) {
+		if _, ok := errors.AsType[*store.ErrNotFound](err); !ok {
 			// Left pending: the lease expires and a later run tries again.
 			rctx.Logger().Warn("Failed to load plugin for an event delivery", mlog.String("plugin_id", d.PluginId), mlog.Err(err))
 			return false
