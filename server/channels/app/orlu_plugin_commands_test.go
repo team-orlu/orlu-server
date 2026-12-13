@@ -5,13 +5,17 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
 
+	"github.com/team-orlu/orlu-server/server/channels/store/storetest/mocks"
 	"github.com/team-orlu/orlu-server/server/public/model"
 	"github.com/team-orlu/orlu-server/server/public/shared/i18n"
 )
@@ -195,4 +199,91 @@ func TestOrluPluginCommandBadResponse(t *testing.T) {
 			assert.Equal(t, tc.errID, appErr.Id)
 		})
 	}
+}
+
+// createOrluTestCustomCommand adds a team custom command with trigger that answers in_channel with reply.
+func createOrluTestCustomCommand(t *testing.T, th *TestHelper, teamID, trigger, reply string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"response_type":"in_channel","text":"` + reply + `"}`))
+	}))
+	t.Cleanup(srv.Close)
+	_, appErr := th.App.CreateCommand(&model.Command{
+		CreatorId:    th.BasicUser.Id,
+		TeamId:       teamID,
+		Trigger:      trigger,
+		Method:       model.CommandMethodPost,
+		URL:          srv.URL,
+		AutoComplete: true,
+	})
+	require.Nil(t, appErr)
+}
+
+func setupOrluCustomCommandHTTP(t *testing.T) *TestHelper {
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	th.App.UpdateConfig(func(cfg *model.Config) {
+		*cfg.ServiceSettings.EnableCommands = true
+		*cfg.ServiceSettings.SiteURL = "http://localhost:8065"
+	})
+	return th
+}
+
+func TestOrluPluginCommandCustomCommandWins(t *testing.T) {
+	mainHelper.Parallel(t)
+
+	t.Run("plugin installed in another team", func(t *testing.T) {
+		th := setupOrluCustomCommandHTTP(t)
+		otherTeam := th.CreateTeam(t)
+		tp, _, trigger := installOrluCommandTestPlugin(t, th, otherTeam.Id)
+		reply := "custom reply " + model.NewId()
+		createOrluTestCustomCommand(t, th, th.BasicTeam.Id, trigger, reply)
+
+		_, appErr := th.App.ExecuteCommand(th.Context, orluTestCommandArgs(th, "/"+trigger))
+		require.Nil(t, appErr)
+		assert.Len(t, orluTestChannelPostsWithMessage(t, th, th.BasicChannel.Id, reply), 1)
+		assert.Empty(t, tp.commandRequests())
+	})
+
+	t.Run("plugin installed in the same team", func(t *testing.T) {
+		th := setupOrluCustomCommandHTTP(t)
+		tp, p, trigger := installOrluCommandTestPlugin(t, th, th.BasicTeam.Id)
+		addOrluTestBotToChannel(t, th, p, th.BasicChannel)
+		reply := "custom reply " + model.NewId()
+		createOrluTestCustomCommand(t, th, th.BasicTeam.Id, trigger, reply)
+
+		_, appErr := th.App.ExecuteCommand(th.Context, orluTestCommandArgs(th, "/"+trigger))
+		require.Nil(t, appErr)
+		posts := orluTestChannelPostsWithMessage(t, th, th.BasicChannel.Id, reply)
+		require.Len(t, posts, 1)
+		assert.Equal(t, th.BasicUser.Id, posts[0].UserId)
+		assert.Empty(t, tp.commandRequests())
+
+		cmds, appErr := th.App.ListAutocompleteCommands(th.BasicTeam.Id, i18n.IdentityTfunc())
+		require.Nil(t, appErr)
+		var matches []*model.Command
+		for _, c := range cmds {
+			if c.Trigger == trigger {
+				matches = append(matches, c)
+			}
+		}
+		require.Len(t, matches, 1)
+		assert.Empty(t, matches[0].PluginId, "the listed command is the custom one")
+	})
+}
+
+func TestOrluPluginCommandStoreFailure(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := SetupWithStoreMock(t)
+	mockStore := th.App.Srv().Store().(*mocks.Store)
+	pluginStore := mocks.OrluPluginStore{}
+	pluginStore.On("GetAll", mock.Anything).Return(nil, errors.New("db down"))
+	mockStore.On("OrluPlugin").Return(&pluginStore)
+
+	args := &model.CommandArgs{Command: "/anything", TeamId: model.NewId(), ChannelId: model.NewId(), UserId: model.NewId(), T: i18n.IdentityTfunc()}
+	cmd, resp, appErr := th.App.tryExecuteOrluPluginCommand(th.Context, args, "anything", "")
+	assert.Nil(t, cmd)
+	assert.Nil(t, resp)
+	assert.Nil(t, appErr)
+	assert.Empty(t, th.App.orluPluginAutocompleteCommands(th.Context, args.TeamId))
 }

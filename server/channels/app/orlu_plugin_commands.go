@@ -45,6 +45,21 @@ func isOrluPluginCommand(cmd *model.Command) bool {
 	return cmd.Id == "" && cmd.PluginId != ""
 }
 
+// teamHasCustomCommand reports whether the team's own custom command uses trigger. It wins over a plugin command in every team.
+// With custom commands turned off nothing shadows the plugin, matching autocomplete.
+func (a *App) teamHasCustomCommand(rctx request.CTX, teamID, trigger string) bool {
+	if !*a.Config().ServiceSettings.EnableCommands {
+		return false
+	}
+	teamCmds, err := a.Srv().Store().Command().GetByTeam(teamID)
+	if err != nil {
+		// Let tryExecuteCustomCommand run and report the store error itself.
+		rctx.Logger().Warn("Failed to list team commands for a plugin command", mlog.Err(err))
+		return true
+	}
+	return slices.ContainsFunc(teamCmds, func(c *model.Command) bool { return c.Trigger == trigger })
+}
+
 // orluPluginInTeam reports whether the plugin's bot belongs to teamID. Plugins only answer commands in their bot's teams.
 func (a *App) orluPluginInTeam(rctx request.CTX, p *model.OrluPlugin, teamID string) (bool, *model.AppError) {
 	teamIDs, appErr := a.GetOrluPluginTeamIDs(rctx, p.Id)
@@ -58,7 +73,9 @@ func (a *App) orluPluginInTeam(rctx request.CTX, p *model.OrluPlugin, teamID str
 func (a *App) tryExecuteOrluPluginCommand(rctx request.CTX, args *model.CommandArgs, trigger, message string) (*model.Command, *model.CommandResponse, *model.AppError) {
 	plugins, appErr := a.GetOrluPlugins(rctx)
 	if appErr != nil {
-		return nil, nil, appErr
+		// Fall through: a broken plugin table must not break custom and built-in commands.
+		rctx.Logger().Warn("Failed to list plugins for a slash command", mlog.Err(appErr))
+		return nil, nil, nil
 	}
 	var p *model.OrluPlugin
 	var pc model.OrluPluginCommand
@@ -71,7 +88,7 @@ func (a *App) tryExecuteOrluPluginCommand(rctx request.CTX, args *model.CommandA
 			break
 		}
 	}
-	if p == nil {
+	if p == nil || a.teamHasCustomCommand(rctx, args.TeamId, trigger) {
 		return nil, nil, nil
 	}
 	cmd := orluPluginCommand(p, pc, args.TeamId)

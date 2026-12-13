@@ -154,14 +154,8 @@ func (a *App) ListAutocompleteCommands(teamID string, T i18n.TranslateFunc) ([]*
 		seen[CmdCustomStatusTrigger] = true
 	}
 
-	// Plugin commands run before custom ones, so they also win a trigger clash here.
-	for _, cmd := range a.orluPluginAutocompleteCommands(request.EmptyContext(a.Log()), teamID) {
-		if !seen[cmd.Trigger] {
-			seen[cmd.Trigger] = true
-			commands = append(commands, cmd)
-		}
-	}
-
+	// A team's custom command wins over a plugin command with the same trigger, even when it is not listed.
+	customTriggers := make(map[string]bool)
 	if *a.Config().ServiceSettings.EnableCommands {
 		teamCmds, err := a.Srv().Store().Command().GetByTeam(teamID)
 		if err != nil {
@@ -169,11 +163,19 @@ func (a *App) ListAutocompleteCommands(teamID string, T i18n.TranslateFunc) ([]*
 		}
 
 		for _, cmd := range teamCmds {
+			customTriggers[cmd.Trigger] = true
 			if cmd.AutoComplete && !seen[cmd.Trigger] {
 				cmd.Sanitize()
 				seen[cmd.Trigger] = true
 				commands = append(commands, cmd)
 			}
+		}
+	}
+
+	for _, cmd := range a.orluPluginAutocompleteCommands(request.EmptyContext(a.Log()), teamID) {
+		if !customTriggers[cmd.Trigger] && !seen[cmd.Trigger] {
+			seen[cmd.Trigger] = true
+			commands = append(commands, cmd)
 		}
 	}
 
