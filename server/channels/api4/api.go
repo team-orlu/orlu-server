@@ -402,6 +402,7 @@ func Init(srv *app.Server) (*API, error) {
 	api.InitContentFlagging()
 	api.InitSafetyReports()
 	api.InitHuddles()
+	api.InitOrluPlugins()
 	api.InitDeliveryTracking()
 	api.InitHealthDashboard()
 	api.InitProperties()

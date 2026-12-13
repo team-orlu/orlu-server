@@ -44,6 +44,15 @@ func (a *App) GetOrluPlugins(rctx request.CTX) ([]*model.OrluPlugin, *model.AppE
 	return ps, nil
 }
 
+// GetOrluPluginDeliveryCounts counts the plugin's event deliveries that finished as delivered or failed since the given time.
+func (a *App) GetOrluPluginDeliveryCounts(rctx request.CTX, id string, since int64) (delivered, failed int64, appErr *model.AppError) {
+	delivered, failed, err := a.Srv().Store().OrluPlugin().CountDeliveries(rctx, id, since)
+	if err != nil {
+		return 0, 0, orluPluginStoreError("GetOrluPluginDeliveryCounts", err)
+	}
+	return delivered, failed, nil
+}
+
 // GetOrluPluginForBot returns the plugin that owns the bot, or nil if the user is not a plugin bot.
 func (a *App) GetOrluPluginForBot(rctx request.CTX, botUserID string) (*model.OrluPlugin, *model.AppError) {
 	p, err := a.Srv().Store().OrluPlugin().GetByBotUserId(rctx, botUserID)
