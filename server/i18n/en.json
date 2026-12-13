@@ -9871,6 +9871,11 @@
     "description": "Message shown only to the user who ran a plugin's slash command in a team the plugin's bot does not belong to."
   },
   {
+    "id": "app.orlu_plugin.dialog_invalid.app_error",
+    "translation": "This dialog has expired or its plugin is no longer available. Open it again.",
+    "description": "API error when a user submits, looks up, or runs an action in a plugin dialog whose server-side record is unknown, older than 30 minutes, or belongs to a plugin that is turned off or removed."
+  },
+  {
     "id": "app.orlu_plugin.enable.not_disabled.app_error",
     "translation": "Only a plugin that is turned off can be turned on.",
     "description": "API error when an admin tries to turn on a plugin whose status is not disabled (it is already on, failing to connect, or unresponsive)."

@@ -33,6 +33,7 @@ type orluTestPlugin struct {
 	commandStatus  int
 	commandReply   string
 	commands       []orluTestEventRequest
+	actions        []orluTestEventRequest
 }
 
 type orluTestEventRequest struct {
@@ -68,6 +69,10 @@ func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlu
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(tp.commandStatus)
 			_, _ = io.WriteString(w, tp.commandReply)
+		case "/actions":
+			body, _ := io.ReadAll(r.Body)
+			tp.actions = append(tp.actions, orluTestEventRequest{body: body, header: r.Header.Clone()})
+			_, _ = io.WriteString(w, "{}")
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

@@ -62,6 +62,7 @@ func cloneMmBlocksActionsPropAt(v any, depth int) any {
 // postActionSetup holds resolved state for one interactive post action before the upstream HTTP call.
 type postActionSetup struct {
 	upstreamURL          string
+	postUserID           string // author of the stored post; empty for cookie (ephemeral) actions
 	upstreamRequest      *model.PostActionIntegrationRequest
 	datasource           string
 	retain               map[string]any
@@ -106,6 +107,9 @@ func (a *App) resolvePostActionSetup(
 	}
 
 	setup, gotoURL, appErr := a.resolvePostActionSetupFromPost(post, chResult.Data, actionID, clientQuery, integrationFormat, upstreamRequest)
+	if setup != nil {
+		setup.postUserID = post.UserId
+	}
 	return a.finishPostActionSetup(setup, gotoURL, appErr, userChan)
 }
 
