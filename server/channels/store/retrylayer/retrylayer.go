@@ -10467,6 +10467,27 @@ func (s *RetryLayerOrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pl
 
 }
 
+func (s *RetryLayerOrluPluginStore) DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.DeleteSettingsKeys(rctx, pluginID, keys)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
 func (s *RetryLayerOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error {
 
 	tries := 0

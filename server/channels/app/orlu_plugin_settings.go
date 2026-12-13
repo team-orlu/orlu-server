@@ -130,13 +130,38 @@ func (a *App) GetEffectiveOrluPluginSettings(rctx request.CTX, pluginID, teamID 
 
 	out := map[string]string{}
 	for _, def := range p.Manifest.Settings {
-		if v, ok := team[def.Key]; ok {
+		// A stored value that no longer fits the definition (say, a select option dropped by a refresh) falls through.
+		if v, ok := team[def.Key]; ok && def.ValidateValue(v) == nil {
 			out[def.Key] = v
-		} else if v, ok := server[def.Key]; ok {
+		} else if v, ok := server[def.Key]; ok && def.ValidateValue(v) == nil {
 			out[def.Key] = v
 		} else if v, ok := def.DefaultValue(); ok {
 			out[def.Key] = v
 		}
 	}
 	return out, nil
+}
+
+// deleteOrluPluginRetypedSecrets deletes, at every layer, the stored values of keys that were secret in oldM and
+// have another type in newM, so they are never shown unmasked. Each affected layer gets a settings_changed event.
+// Keys removed from newM keep their rows.
+func (a *App) deleteOrluPluginRetypedSecrets(rctx request.CTX, pluginID string, oldM, newM *model.OrluPluginManifest) *model.AppError {
+	var keys []string
+	for _, d := range newM.Settings {
+		if i := slices.IndexFunc(oldM.Settings, func(o model.OrluPluginSettingDef) bool { return o.Key == d.Key }); i >= 0 && oldM.Settings[i].Type == "secret" && d.Type != "secret" {
+			keys = append(keys, d.Key)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	deleted, err := a.Srv().Store().OrluPlugin().DeleteSettingsKeys(rctx, pluginID, keys)
+	if err != nil {
+		return orluPluginStoreError("deleteOrluPluginRetypedSecrets", err)
+	}
+	for teamID, ks := range deleted {
+		slices.Sort(ks)
+		a.emitOrluPluginSettingsChanged(rctx, pluginID, teamID, ks)
+	}
+	return nil
 }

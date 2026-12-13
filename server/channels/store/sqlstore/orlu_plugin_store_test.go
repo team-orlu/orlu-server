@@ -114,6 +114,17 @@ func TestOrluPluginStore(t *testing.T) {
 		srv, err = ps.GetSettings(r, p.Id, "")
 		require.NoError(t, err)
 		require.Equal(t, map[string]string{"a": "server2"}, srv)
+
+		deleted, err := ps.DeleteSettingsKeys(r, p.Id, []string{"a", "missing"})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]string{"": {"a"}, team: {"a"}}, deleted)
+		srv, err = ps.GetSettings(r, p.Id, "")
+		require.NoError(t, err)
+		require.Empty(t, srv)
+
+		deleted, err = ps.DeleteSettingsKeys(r, p.Id, []string{"a"})
+		require.NoError(t, err)
+		require.Empty(t, deleted)
 	})
 
 	t.Run("DeliveryLifecycle", func(t *testing.T) {

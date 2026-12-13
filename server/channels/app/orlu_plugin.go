@@ -379,6 +379,10 @@ func (a *App) RefreshOrluPlugin(rctx request.CTX, id string, approved bool) (*mo
 		return nil, m, model.NewAppError("RefreshOrluPlugin", "app.orlu_plugin.refresh.needs_approval", nil, "", http.StatusConflict)
 	}
 
+	// Before the new manifest is stored, so a failure never leaves a stored secret shown as plain text.
+	if appErr := a.deleteOrluPluginRetypedSecrets(rctx, p.Id, &p.Manifest, m); appErr != nil {
+		return nil, nil, appErr
+	}
 	p.Manifest = *m
 	p, appErr = a.updateOrluPlugin(rctx, p)
 	if appErr != nil {

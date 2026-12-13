@@ -186,6 +186,19 @@ func (s *SqlOrluPluginStore) SetSettings(r request.CTX, pluginID, teamID string,
 	return tx.Commit()
 }
 
+func (s *SqlOrluPluginStore) DeleteSettingsKeys(r request.CTX, pluginID string, keys []string) (map[string][]string, error) {
+	var rows []struct{ TeamId, Key string }
+	if err := s.GetMaster().DB().SelectContext(r.Context(), &rows,
+		"DELETE FROM orlupluginsettings WHERE pluginid=$1 AND key=ANY($2) RETURNING teamid, key", pluginID, pq.Array(keys)); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, row := range rows {
+		out[row.TeamId] = append(out[row.TeamId], row.Key)
+	}
+	return out, nil
+}
+
 func (s *SqlOrluPluginStore) EnqueueDeliveries(r request.CTX, ds []*model.OrluPluginDelivery) error {
 	if len(ds) == 0 {
 		return nil

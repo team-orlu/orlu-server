@@ -180,13 +180,80 @@ func TestOrluPluginSettingsChangedEvent(t *testing.T) {
 
 	// Saving the same values and deleting a value that is not there change nothing, so no event.
 	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, team.Id, orluSettingsPatch("token", "s3cr3t", "org", "team-org", "color", nil)))
-	assert.Never(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) != 1 }, 300*time.Millisecond, 20*time.Millisecond)
+	assert.Never(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) != 1 }, 500*time.Millisecond, 20*time.Millisecond)
 
 	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, "", orluSettingsPatch("color", "blue")))
 	require.Eventually(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) == 2 }, 5*time.Second, 20*time.Millisecond)
 	ev = orluTestSettingsEvents(t, th, p.Id)[1]
 	assert.Empty(t, ev.TeamId, "server default changes carry an empty team_id")
 	assert.Equal(t, map[string]any{"keys": []any{"color"}}, ev.Data)
+	// A late event from the no-change step would show up here.
+	assert.Never(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) != 2 }, 500*time.Millisecond, 20*time.Millisecond)
+}
+
+// Not parallel: it counts queued settings_changed rows, which other delivery tests clear.
+func TestOrluPluginSettingsRetypedSecretDeleted(t *testing.T) {
+	th := setupOrluPluginHTTP(t)
+	tp, p, team := installOrluSettingsTestPlugin(t, th)
+
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, "", orluSettingsPatch("token", "server-secret", "org", "server-org")))
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, team.Id, orluSettingsPatch("token", "team-secret")))
+	require.Eventually(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) == 2 }, 5*time.Second, 20*time.Millisecond)
+
+	tp.set(func(tp *orluTestPlugin) {
+		tp.manifest.Settings[3] = model.OrluPluginSettingDef{Key: "token", Type: "text", Label: "Token", Default: "plain-default"}
+	})
+	_, _, appErr := th.App.RefreshOrluPlugin(th.Context, p.Id, false)
+	require.Nil(t, appErr)
+
+	for _, layer := range []string{"", team.Id} {
+		view, appErr := th.App.GetOrluPluginSettingsView(th.Context, p.Id, layer)
+		require.Nil(t, appErr)
+		assert.NotContains(t, view, "token")
+		stored, err := th.App.Srv().Store().OrluPlugin().GetSettings(th.Context, p.Id, layer)
+		require.NoError(t, err)
+		assert.NotContains(t, stored, "token", "the secret row is deleted")
+	}
+	eff, appErr := th.App.GetEffectiveOrluPluginSettings(th.Context, p.Id, team.Id)
+	require.Nil(t, appErr)
+	assert.Equal(t, "plain-default", eff["token"])
+	assert.Equal(t, "server-org", eff["org"], "other keys are untouched")
+
+	// One settings_changed per affected layer, naming only the deleted key.
+	require.Eventually(t, func() bool { return len(orluTestSettingsEvents(t, th, p.Id)) == 4 }, 5*time.Second, 20*time.Millisecond)
+	teams := []string{}
+	for _, ev := range orluTestSettingsEvents(t, th, p.Id)[2:] {
+		assert.Equal(t, map[string]any{"keys": []any{"token"}}, ev.Data)
+		teams = append(teams, ev.TeamId)
+	}
+	assert.ElementsMatch(t, []string{"", team.Id}, teams)
+}
+
+func TestOrluPluginSettingsInvalidStoredValueSkipped(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t)
+	tp, p, team := installOrluSettingsTestPlugin(t, th)
+
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, "", orluSettingsPatch("color", "red")))
+	require.Nil(t, th.App.UpdateOrluPluginSettings(th.Context, p.Id, team.Id, orluSettingsPatch("color", "blue")))
+
+	refresh := func(def model.OrluPluginSettingDef) {
+		tp.set(func(tp *orluTestPlugin) { tp.manifest.Settings[2] = def })
+		_, _, appErr := th.App.RefreshOrluPlugin(th.Context, p.Id, false)
+		require.Nil(t, appErr)
+	}
+
+	// The team's blue is gone from the options, so the server's red applies.
+	refresh(model.OrluPluginSettingDef{Key: "color", Type: "select", Label: "Color", Options: []model.OrluPluginSettingOption{{Value: "red"}, {Value: "green"}}})
+	eff, appErr := th.App.GetEffectiveOrluPluginSettings(th.Context, p.Id, team.Id)
+	require.Nil(t, appErr)
+	assert.Equal(t, "red", eff["color"])
+
+	// Neither stored value fits now, so the manifest default applies.
+	refresh(model.OrluPluginSettingDef{Key: "color", Type: "select", Label: "Color", Default: "green", Options: []model.OrluPluginSettingOption{{Value: "green"}}})
+	eff, appErr = th.App.GetEffectiveOrluPluginSettings(th.Context, p.Id, team.Id)
+	require.Nil(t, appErr)
+	assert.Equal(t, "green", eff["color"])
 }
 
 func TestOrluPluginSettingsRemovedKeyHidden(t *testing.T) {

@@ -172,6 +172,36 @@ func (_m *OrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pluginID st
 	return r0
 }
 
+// DeleteSettingsKeys provides a mock function with given fields: rctx, pluginID, keys
+func (_m *OrluPluginStore) DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error) {
+	ret := _m.Called(rctx, pluginID, keys)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteSettingsKeys")
+	}
+
+	var r0 map[string][]string
+	var r1 error
+	if rf, ok := ret.Get(0).(func(request.CTX, string, []string) (map[string][]string, error)); ok {
+		return rf(rctx, pluginID, keys)
+	}
+	if rf, ok := ret.Get(0).(func(request.CTX, string, []string) map[string][]string); ok {
+		r0 = rf(rctx, pluginID, keys)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(map[string][]string)
+		}
+	}
+
+	if rf, ok := ret.Get(1).(func(request.CTX, string, []string) error); ok {
+		r1 = rf(rctx, pluginID, keys)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // EnqueueDeliveries provides a mock function with given fields: rctx, ds
 func (_m *OrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error {
 	ret := _m.Called(rctx, ds)

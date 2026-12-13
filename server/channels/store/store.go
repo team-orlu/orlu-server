@@ -152,6 +152,8 @@ type OrluPluginStore interface {
 	// GetSettings with an empty teamID returns the server-wide defaults.
 	GetSettings(rctx request.CTX, pluginID, teamID string) (map[string]string, error)
 	SetSettings(rctx request.CTX, pluginID, teamID string, set map[string]string, remove []string) error
+	// DeleteSettingsKeys removes keys at every layer and returns the deleted keys by team id ("" = server default).
+	DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error)
 	EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error
 	// ClaimDueDeliveries returns due pending deliveries and pushes their NextAttemptAt out by leaseMs.
 	ClaimDueDeliveries(rctx request.CTX, now int64, limit int, leaseMs int64) ([]*model.OrluPluginDelivery, error)

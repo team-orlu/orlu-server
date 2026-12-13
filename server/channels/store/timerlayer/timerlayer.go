@@ -8395,6 +8395,22 @@ func (s *TimerLayerOrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pl
 	return err
 }
 
+func (s *TimerLayerOrluPluginStore) DeleteSettingsKeys(rctx request.CTX, pluginID string, keys []string) (map[string][]string, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.DeleteSettingsKeys(rctx, pluginID, keys)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.DeleteSettingsKeys", success, elapsed)
+	}
+	return result, err
+}
+
 func (s *TimerLayerOrluPluginStore) EnqueueDeliveries(rctx request.CTX, ds []*model.OrluPluginDelivery) error {
 	start := time.Now()
 
