@@ -2164,6 +2164,13 @@ func (a *App) addUserToChannel(rctx request.CTX, user *model.User, channel *mode
 		}
 	}
 
+	if !channel.IsSpace() {
+		a.emitOrluPluginMembershipEvent(rctx, model.OrluPluginEventUserJoinedChannel, channel, user.Id)
+		if user.IsBot {
+			a.emitOrluPluginMembershipEvent(rctx, model.OrluPluginEventBotAddedToChannel, channel, user.Id)
+		}
+	}
+
 	return newMember, nil
 }
 
@@ -3271,6 +3278,8 @@ func (a *App) removeUserFromChannel(rctx request.CTX, userIDToRemove string, rem
 	if channel.IsSpace() {
 		return nil
 	}
+
+	a.emitOrluPluginMembershipEvent(rctx, model.OrluPluginEventUserLeftChannel, channel, userIDToRemove)
 
 	message := model.NewWebSocketEvent(model.WebsocketEventUserRemoved, "", channel.Id, "", nil, "")
 	message.Add("user_id", userIDToRemove)

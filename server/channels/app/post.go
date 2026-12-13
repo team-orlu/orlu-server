@@ -780,6 +780,17 @@ func (a *App) handlePostEvents(rctx request.CTX, post *model.Post, user *model.U
 		})
 	}
 
+	// Join/leave and other system messages have their own plugin events.
+	if post.Type != model.PostTypeBurnOnRead && !post.IsSystemMessage() {
+		a.emitOrluPluginEvent(rctx, &model.OrluPluginEvent{
+			Type:      model.OrluPluginEventPostCreated,
+			TeamId:    channel.TeamId,
+			ChannelId: channel.Id,
+			UserId:    post.UserId,
+			Data:      map[string]any{"post": post.Clone()},
+		})
+	}
+
 	return nil
 }
 

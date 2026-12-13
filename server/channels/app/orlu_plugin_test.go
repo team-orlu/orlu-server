@@ -28,10 +28,17 @@ type orluTestPlugin struct {
 	installs       []model.OrluPluginInstallPayload
 	installHeaders []http.Header
 	uninstalls     int
+	eventsStatus   int
+	events         []orluTestEventRequest
+}
+
+type orluTestEventRequest struct {
+	body   []byte
+	header http.Header
 }
 
 func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlugin {
-	tp := &orluTestPlugin{installStatus: http.StatusOK}
+	tp := &orluTestPlugin{installStatus: http.StatusOK, eventsStatus: http.StatusOK}
 	tp.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tp.mu.Lock()
 		defer tp.mu.Unlock()
@@ -48,6 +55,10 @@ func newOrluTestPlugin(t *testing.T, id string, triggers ...string) *orluTestPlu
 		case "/orlu/uninstall":
 			tp.uninstalls++
 			w.WriteHeader(http.StatusInternalServerError)
+		case "/orlu/events":
+			body, _ := io.ReadAll(r.Body)
+			tp.events = append(tp.events, orluTestEventRequest{body: body, header: r.Header.Clone()})
+			w.WriteHeader(tp.eventsStatus)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}

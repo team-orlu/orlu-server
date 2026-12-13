@@ -9916,6 +9916,11 @@
     "description": "API error when a plugin manifest declares a slash command trigger that a built-in command or another installed plugin already uses."
   },
   {
+    "id": "app.orlu_plugin.unresponsive_notification",
+    "translation": "The plugin **{{.Name}}** (`{{.Id}}`) has failed to accept events for 24 hours. Orlu keeps retrying and has not turned it off. Check that the plugin server is running, or disable the plugin in the System Console.",
+    "description": "Direct message from the system bot to every system admin when a plugin has failed every event delivery for 24 hours; {{.Name}} is the plugin's display name and {{.Id}} its manifest id."
+  },
+  {
     "id": "app.pap.access_control.channel_default",
     "translation": "Membership policies cannot be applied to team default channels.",
     "description": "API error when an attribute-based membership policy is applied to a team's default channel (e.g. Town Square), which is not allowed; 'pap' = Policy Administration Point, admin-facing."

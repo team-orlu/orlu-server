@@ -10635,6 +10635,48 @@ func (s *RetryLayerOrluPluginStore) MarkFailed(rctx request.CTX, id string, now 
 
 }
 
+func (s *RetryLayerOrluPluginStore) RecordDeliveryFailure(rctx request.CTX, id string, now int64, unresponsiveBefore int64) (bool, error) {
+
+	tries := 0
+	for {
+		result, err := s.OrluPluginStore.RecordDeliveryFailure(rctx, id, now, unresponsiveBefore)
+		if err == nil {
+			return result, nil
+		}
+		if !isRepeatableError(err) {
+			return result, err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return result, err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
+func (s *RetryLayerOrluPluginStore) RecordDeliverySuccess(rctx request.CTX, id string) error {
+
+	tries := 0
+	for {
+		err := s.OrluPluginStore.RecordDeliverySuccess(rctx, id)
+		if err == nil {
+			return nil
+		}
+		if !isRepeatableError(err) {
+			return err
+		}
+		tries++
+		if tries >= 3 {
+			err = errors.Wrap(err, "giving up after 3 consecutive repeatable transaction failures")
+			return err
+		}
+		timepkg.Sleep(100 * timepkg.Millisecond)
+	}
+
+}
+
 func (s *RetryLayerOrluPluginStore) Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
 
 	tries := 0

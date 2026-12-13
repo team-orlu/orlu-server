@@ -90,6 +90,8 @@ type Server struct {
 
 	huddleSweeperTask *model.ScheduledTask
 
+	orluPluginDeliveryTask *model.ScheduledTask
+
 	// LocalRouter is the starting point for all the local UNIX socket
 	// requests to the server
 	LocalRouter *mux.Router
@@ -650,6 +652,7 @@ func (s *Server) runJobs() {
 		runSafetyReportCleanup(s)
 	})
 	runHuddleSweeper(s)
+	runOrluPluginDeliveryWorker(s)
 	s.Go(func() {
 		runTokenCleanupJob(s)
 	})
@@ -792,6 +795,9 @@ func (s *Server) Shutdown() {
 
 	if s.huddleSweeperTask != nil {
 		s.huddleSweeperTask.Cancel()
+	}
+	if s.orluPluginDeliveryTask != nil {
+		s.orluPluginDeliveryTask.Cancel()
 	}
 
 	var err error

@@ -378,6 +378,52 @@ func (_m *OrluPluginStore) MarkFailed(rctx request.CTX, id string, now int64) er
 	return r0
 }
 
+// RecordDeliveryFailure provides a mock function with given fields: rctx, id, now, unresponsiveBefore
+func (_m *OrluPluginStore) RecordDeliveryFailure(rctx request.CTX, id string, now int64, unresponsiveBefore int64) (bool, error) {
+	ret := _m.Called(rctx, id, now, unresponsiveBefore)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordDeliveryFailure")
+	}
+
+	var r0 bool
+	var r1 error
+	if rf, ok := ret.Get(0).(func(request.CTX, string, int64, int64) (bool, error)); ok {
+		return rf(rctx, id, now, unresponsiveBefore)
+	}
+	if rf, ok := ret.Get(0).(func(request.CTX, string, int64, int64) bool); ok {
+		r0 = rf(rctx, id, now, unresponsiveBefore)
+	} else {
+		r0 = ret.Get(0).(bool)
+	}
+
+	if rf, ok := ret.Get(1).(func(request.CTX, string, int64, int64) error); ok {
+		r1 = rf(rctx, id, now, unresponsiveBefore)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
+// RecordDeliverySuccess provides a mock function with given fields: rctx, id
+func (_m *OrluPluginStore) RecordDeliverySuccess(rctx request.CTX, id string) error {
+	ret := _m.Called(rctx, id)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RecordDeliverySuccess")
+	}
+
+	var r0 error
+	if rf, ok := ret.Get(0).(func(request.CTX, string) error); ok {
+		r0 = rf(rctx, id)
+	} else {
+		r0 = ret.Error(0)
+	}
+
+	return r0
+}
+
 // Save provides a mock function with given fields: rctx, p
 func (_m *OrluPluginStore) Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
 	ret := _m.Called(rctx, p)

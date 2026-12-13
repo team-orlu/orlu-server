@@ -159,6 +159,12 @@ type OrluPluginStore interface {
 	ScheduleRetry(rctx request.CTX, id string, attempts int, nextAt int64) error
 	MarkFailed(rctx request.CTX, id string, now int64) error
 	DeletePendingDeliveries(rctx request.CTX, pluginID string) error
+	// RecordDeliveryFailure starts the plugin's failing streak at now unless one is running, and marks an enabled
+	// plugin unresponsive when its streak began at or before unresponsiveBefore. It reports whether this call did so.
+	// Disabled and connect_failed plugins are left alone.
+	RecordDeliveryFailure(rctx request.CTX, id string, now, unresponsiveBefore int64) (bool, error)
+	// RecordDeliverySuccess ends the plugin's failing streak and turns an unresponsive plugin back to enabled.
+	RecordDeliverySuccess(rctx request.CTX, id string) error
 	// CleanupDeliveries deletes delivered and failed rows updated before the given time.
 	CleanupDeliveries(rctx request.CTX, before int64) (int64, error)
 	CountDeliveries(rctx request.CTX, pluginID string, since int64) (delivered int64, failed int64, err error)

@@ -177,6 +177,49 @@ func TestOrluPluginStore(t *testing.T) {
 		require.Zero(t, d)
 	})
 
+	t.Run("DeliveryHealth", func(t *testing.T) {
+		p := newPlugin()
+		get := func() *model.OrluPlugin {
+			g, err := ps.Get(r, p.Id)
+			require.NoError(t, err)
+			return g
+		}
+
+		became, err := ps.RecordDeliveryFailure(r, p.Id, 1000, 0)
+		require.NoError(t, err)
+		require.False(t, became)
+		require.EqualValues(t, 1000, get().FailingSince)
+
+		became, err = ps.RecordDeliveryFailure(r, p.Id, 2000, 999)
+		require.NoError(t, err)
+		require.False(t, became, "streak started after the cutoff")
+		require.EqualValues(t, 1000, get().FailingSince, "a running streak keeps its start")
+
+		became, err = ps.RecordDeliveryFailure(r, p.Id, 3000, 1000)
+		require.NoError(t, err)
+		require.True(t, became)
+		require.Equal(t, model.OrluPluginStatusUnresponsive, get().Status)
+		became, err = ps.RecordDeliveryFailure(r, p.Id, 4000, 1000)
+		require.NoError(t, err)
+		require.False(t, became, "only the first switch reports")
+
+		require.NoError(t, ps.RecordDeliverySuccess(r, p.Id))
+		g := get()
+		require.Equal(t, model.OrluPluginStatusEnabled, g.Status)
+		require.Zero(t, g.FailingSince)
+
+		g.Status = model.OrluPluginStatusDisabled
+		_, err = ps.Update(r, g)
+		require.NoError(t, err)
+		became, err = ps.RecordDeliveryFailure(r, p.Id, 5000, 1<<50)
+		require.NoError(t, err)
+		require.False(t, became)
+		require.NoError(t, ps.RecordDeliverySuccess(r, p.Id))
+		g = get()
+		require.Equal(t, model.OrluPluginStatusDisabled, g.Status, "a disabled plugin stays disabled")
+		require.Zero(t, g.FailingSince)
+	})
+
 	t.Run("Dialogs", func(t *testing.T) {
 		p := newPlugin()
 		dlg := &model.OrluPluginDialog{Id: model.NewId(), PluginId: p.Id, URL: "https://example.com/dialog", ExpireAt: 1000}

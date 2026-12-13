@@ -8523,6 +8523,38 @@ func (s *TimerLayerOrluPluginStore) MarkFailed(rctx request.CTX, id string, now 
 	return err
 }
 
+func (s *TimerLayerOrluPluginStore) RecordDeliveryFailure(rctx request.CTX, id string, now int64, unresponsiveBefore int64) (bool, error) {
+	start := time.Now()
+
+	result, err := s.OrluPluginStore.RecordDeliveryFailure(rctx, id, now, unresponsiveBefore)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.RecordDeliveryFailure", success, elapsed)
+	}
+	return result, err
+}
+
+func (s *TimerLayerOrluPluginStore) RecordDeliverySuccess(rctx request.CTX, id string) error {
+	start := time.Now()
+
+	err := s.OrluPluginStore.RecordDeliverySuccess(rctx, id)
+
+	elapsed := float64(time.Since(start)) / float64(time.Second)
+	if s.Root.Metrics != nil {
+		success := "false"
+		if err == nil {
+			success = "true"
+		}
+		s.Root.Metrics.ObserveStoreMethodDuration("OrluPluginStore.RecordDeliverySuccess", success, elapsed)
+	}
+	return err
+}
+
 func (s *TimerLayerOrluPluginStore) Save(rctx request.CTX, p *model.OrluPlugin) (*model.OrluPlugin, error) {
 	start := time.Now()
 

@@ -243,6 +243,29 @@ func (s *SqlOrluPluginStore) DeletePendingDeliveries(r request.CTX, pluginID str
 	return err
 }
 
+// RecordDeliveryFailure and RecordDeliverySuccess change only the failing state with conditional updates,
+// so they never undo a concurrent disable or manifest refresh, and only one server sees the switch to unresponsive.
+func (s *SqlOrluPluginStore) RecordDeliveryFailure(r request.CTX, id string, now, unresponsiveBefore int64) (bool, error) {
+	if _, err := s.GetMaster().DB().ExecContext(r.Context(),
+		"UPDATE orluplugins SET failingsince=$2 WHERE id=$1 AND failingsince=0 AND status IN ('enabled','unresponsive')", id, now); err != nil {
+		return false, err
+	}
+	res, err := s.GetMaster().DB().ExecContext(r.Context(),
+		"UPDATE orluplugins SET status='unresponsive',updateat=$2 WHERE id=$1 AND status='enabled' AND failingsince>0 AND failingsince<=$3", id, now, unresponsiveBefore)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (s *SqlOrluPluginStore) RecordDeliverySuccess(r request.CTX, id string) error {
+	_, err := s.GetMaster().DB().ExecContext(r.Context(),
+		"UPDATE orluplugins SET failingsince=0,status=CASE WHEN status='unresponsive' THEN 'enabled' ELSE status END,updateat=$2 "+
+			"WHERE id=$1 AND (failingsince<>0 OR status='unresponsive')", id, model.GetMillis())
+	return err
+}
+
 func (s *SqlOrluPluginStore) CleanupDeliveries(r request.CTX, before int64) (int64, error) {
 	res, err := s.GetMaster().DB().ExecContext(r.Context(), "DELETE FROM orlupluginDeliveries WHERE status IN ('delivered','failed') AND updateat<$1", before)
 	if err != nil {
