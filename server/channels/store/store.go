@@ -171,6 +171,8 @@ type OrluPluginStore interface {
 	SaveDialog(rctx request.CTX, d *model.OrluPluginDialog) error
 	// GetDialog returns store.ErrNotFound for an unknown or expired dialog.
 	GetDialog(rctx request.CTX, id string, now int64) (*model.OrluPluginDialog, error)
+	// DeleteExpiredDialogs deletes dialog records that expired at or before the given time.
+	DeleteExpiredDialogs(rctx request.CTX, before int64) (int64, error)
 }
 
 type SafetyStore interface {

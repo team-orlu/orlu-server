@@ -126,6 +126,34 @@ func (_m *OrluPluginStore) Delete(rctx request.CTX, id string) error {
 	return r0
 }
 
+// DeleteExpiredDialogs provides a mock function with given fields: rctx, before
+func (_m *OrluPluginStore) DeleteExpiredDialogs(rctx request.CTX, before int64) (int64, error) {
+	ret := _m.Called(rctx, before)
+
+	if len(ret) == 0 {
+		panic("no return value specified for DeleteExpiredDialogs")
+	}
+
+	var r0 int64
+	var r1 error
+	if rf, ok := ret.Get(0).(func(request.CTX, int64) (int64, error)); ok {
+		return rf(rctx, before)
+	}
+	if rf, ok := ret.Get(0).(func(request.CTX, int64) int64); ok {
+		r0 = rf(rctx, before)
+	} else {
+		r0 = ret.Get(0).(int64)
+	}
+
+	if rf, ok := ret.Get(1).(func(request.CTX, int64) error); ok {
+		r1 = rf(rctx, before)
+	} else {
+		r1 = ret.Error(1)
+	}
+
+	return r0, r1
+}
+
 // DeletePendingDeliveries provides a mock function with given fields: rctx, pluginID
 func (_m *OrluPluginStore) DeletePendingDeliveries(rctx request.CTX, pluginID string) error {
 	ret := _m.Called(rctx, pluginID)

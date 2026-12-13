@@ -299,3 +299,11 @@ func (s *SqlOrluPluginStore) GetDialog(r request.CTX, id string, now int64) (*mo
 	}
 	return &d, nil
 }
+
+func (s *SqlOrluPluginStore) DeleteExpiredDialogs(r request.CTX, before int64) (int64, error) {
+	res, err := s.GetMaster().DB().ExecContext(r.Context(), "DELETE FROM orlupluginDialogs WHERE expireat<=$1", before)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}

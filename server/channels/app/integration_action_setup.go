@@ -62,7 +62,7 @@ func cloneMmBlocksActionsPropAt(v any, depth int) any {
 // postActionSetup holds resolved state for one interactive post action before the upstream HTTP call.
 type postActionSetup struct {
 	upstreamURL          string
-	postUserID           string // author of the stored post; empty for cookie (ephemeral) actions
+	postUserID           string // post author; from the cookie for posts that are not stored
 	upstreamRequest      *model.PostActionIntegrationRequest
 	datasource           string
 	retain               map[string]any
@@ -268,6 +268,7 @@ func (a *App) setupFromLegacyCookie(
 
 	setup := &postActionSetup{
 		upstreamURL:          cookie.Integration.URL,
+		postUserID:           a.postActionCookieAuthor(cookie.UserId),
 		upstreamRequest:      upstreamRequest,
 		datasource:           cookie.DataSource,
 		retain:               cookie.RetainProps,
@@ -315,6 +316,7 @@ func (a *App) setupFromMmBlocksCookie(
 
 	setup := &postActionSetup{
 		upstreamURL:          resolved.ExternalURL,
+		postUserID:           a.postActionCookieAuthor(cookie.UserId),
 		upstreamRequest:      upstreamRequest,
 		retain:               cookie.RetainProps,
 		remove:               cookie.RemoveProps,
@@ -395,6 +397,15 @@ func (a *App) resolvePostActionSetupFromPost(
 	}
 
 	return nil, "", model.NewAppError("DoPostActionWithCookie", "api.post.do_action.action_id.app_error", nil, fmt.Sprintf("integration_context=%s", integrationFormat), http.StatusBadRequest)
+}
+
+// postActionCookieAuthor returns the post author carried in an action cookie. Without a cookie secret,
+// cookies travel as plaintext the client can rewrite, so the author is not trusted then.
+func (a *App) postActionCookieAuthor(userID string) string {
+	if len(a.PostActionCookieSecret()) == 0 {
+		return ""
+	}
+	return userID
 }
 
 func fillUpstreamChannel(req *model.PostActionIntegrationRequest, channel *model.Channel, channelID string) {

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -297,10 +298,130 @@ func TestOrluPluginDialogForgedURL(t *testing.T) {
 		requireRejected(t, saveDialog(t, model.GetMillis()-1))
 	})
 
+	t.Run("lookup checks the resolved URL like a raw one", func(t *testing.T) {
+		d := &model.OrluPluginDialog{PluginId: p.Id, URL: tp.server.URL + "/%zz", ExpireAt: model.GetMillis() + orluPluginDialogTTL.Milliseconds()}
+		require.NoError(t, th.App.Srv().Store().OrluPlugin().SaveDialog(th.Context, d))
+		require.False(t, model.IsValidLookupURL(d.URL))
+
+		before := len(tp.actionRequests())
+		_, appErr := th.App.LookupInteractiveDialog(th.Context, orluTestSubmit(th, model.OrluPluginDialogURLPrefix+d.Id))
+		require.NotNil(t, appErr)
+		assert.Equal(t, http.StatusBadRequest, appErr.StatusCode)
+		assert.Equal(t, "invalid URL", appErr.DetailedError, "rejected by the lookup URL check, not by the HTTP client")
+		assert.Len(t, tp.actionRequests(), before)
+	})
+
 	t.Run("plugin no longer active", func(t *testing.T) {
 		token := saveDialog(t, model.GetMillis()+orluPluginDialogTTL.Milliseconds())
 		_, appErr := th.App.DisableOrluPlugin(th.Context, p.Id)
 		require.Nil(t, appErr)
 		requireRejected(t, token)
+	})
+}
+
+// sendOrluTestEphemeralButton sends an ephemeral post by authorID with one button to url and returns
+// the post id, button id and the decrypted cookie the client would send back on click.
+func sendOrluTestEphemeralButton(t *testing.T, th *TestHelper, authorID, url string) (string, string, *model.PostActionCookie) {
+	t.Helper()
+	post, _ := th.App.SendEphemeralPost(th.Context, th.BasicUser.Id, &model.Post{
+		ChannelId: th.BasicChannel.Id,
+		UserId:    authorID,
+		Message:   "ephemeral buttons",
+		Props: model.StringInterface{
+			model.PostPropsAttachments: []*model.MessageAttachment{{
+				Text: "hello",
+				Actions: []*model.PostAction{{
+					Id:          model.NewId(),
+					Type:        model.PostActionTypeButton,
+					Name:        "go",
+					Integration: &model.PostActionIntegration{URL: url},
+				}},
+			}},
+		},
+	})
+	require.NotNil(t, post)
+	action := post.Attachments()[0].Actions[0]
+	require.NotEmpty(t, action.Cookie)
+	plain, err := model.DecryptPostActionCookie(action.Cookie, th.App.PostActionCookieSecret())
+	require.NoError(t, err)
+	legacy, _, err := model.ParseDecryptedActionCookiePayload(plain)
+	require.NoError(t, err)
+	require.NotNil(t, legacy)
+	return post.Id, action.Id, legacy
+}
+
+func TestOrluPluginButtonEphemeralCookie(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t).InitBasic(t)
+	tp, p := installOrluActionTestPlugin(t, th)
+
+	t.Run("attachment button from the plugin bot is signed", func(t *testing.T) {
+		postID, actionID, cookie := sendOrluTestEphemeralButton(t, th, p.BotUserId, tp.server.URL+"/actions")
+		assert.Equal(t, p.BotUserId, cookie.UserId)
+
+		before := len(tp.actionRequests())
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+		reqs := tp.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluSignedEvent(t, p, reqs[before])
+	})
+
+	t.Run("orlu_blocks button from the plugin bot is signed", func(t *testing.T) {
+		actionID := model.NewId()
+		post, _ := th.App.SendEphemeralPost(th.Context, th.BasicUser.Id, &model.Post{
+			ChannelId: th.BasicChannel.Id,
+			UserId:    p.BotUserId,
+			Message:   "ephemeral blocks",
+			Props: model.StringInterface{
+				model.PostPropsMmBlocksActions: buildMmBlocksActionsProp(actionID, tp.server.URL+"/actions", nil),
+			},
+		})
+		require.NotNil(t, post)
+		enc, ok := post.GetProp(model.PostPropsMmBlocksActions).(string)
+		require.True(t, ok)
+		plain, err := model.DecryptPostActionCookie(enc, th.App.PostActionCookieSecret())
+		require.NoError(t, err)
+		_, mm, err := model.ParseDecryptedActionCookiePayload(plain)
+		require.NoError(t, err)
+		require.NotNil(t, mm)
+		assert.Equal(t, p.BotUserId, mm.UserId)
+
+		before := len(tp.actionRequests())
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, post.Id, actionID, th.BasicUser.Id, "", nil, mm, nil, model.PostActionIntegrationFormatMmBlock)
+		require.Nil(t, appErr)
+		reqs := tp.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluSignedEvent(t, p, reqs[before])
+	})
+
+	t.Run("plugin bot button outside its root_url is not signed", func(t *testing.T) {
+		var got http.Header
+		other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = r.Header.Clone()
+			_, _ = w.Write([]byte("{}"))
+		}))
+		defer other.Close()
+
+		postID, actionID, cookie := sendOrluTestEphemeralButton(t, th, p.BotUserId, other.URL+"/actions")
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+		require.NotNil(t, got)
+		requireOrluUnsigned(t, orluTestEventRequest{header: got})
+	})
+
+	t.Run("cookie author is not trusted without a cookie secret", func(t *testing.T) {
+		secret := th.App.ch.postActionCookieSecret
+		th.App.ch.postActionCookieSecret = nil
+		defer func() { th.App.ch.postActionCookieSecret = secret }()
+
+		// Without a secret the cookie is plaintext, so a client could have written this author itself.
+		postID, actionID, cookie := sendOrluTestEphemeralButton(t, th, p.BotUserId, tp.server.URL+"/actions")
+		before := len(tp.actionRequests())
+		_, _, appErr := th.App.DoPostActionWithCookie(th.Context, postID, actionID, th.BasicUser.Id, "", cookie, nil, nil, "")
+		require.Nil(t, appErr)
+		reqs := tp.actionRequests()
+		require.Len(t, reqs, before+1)
+		requireOrluUnsigned(t, reqs[before])
 	})
 }

@@ -231,6 +231,24 @@ func TestOrluPluginStore(t *testing.T) {
 		require.True(t, isNotFound(err))
 	})
 
+	t.Run("DeleteExpiredDialogs", func(t *testing.T) {
+		p := newPlugin()
+		expired := &model.OrluPluginDialog{PluginId: p.Id, URL: "u", ExpireAt: 2000}
+		live := &model.OrluPluginDialog{PluginId: p.Id, URL: "u", ExpireAt: 2001}
+		require.NoError(t, ps.SaveDialog(r, expired))
+		require.NoError(t, ps.SaveDialog(r, live))
+
+		n, err := ps.DeleteExpiredDialogs(r, 2000)
+		require.NoError(t, err)
+		require.GreaterOrEqual(t, n, int64(1))
+		var left int
+		require.NoError(t, ss.GetMaster().DB().Get(&left, "SELECT count(*) FROM OrluPluginDialogs WHERE Id=$1", expired.Id))
+		require.Zero(t, left)
+		g, err := ps.GetDialog(r, live.Id, 2000)
+		require.NoError(t, err)
+		require.Equal(t, live.Id, g.Id)
+	})
+
 	t.Run("DeleteCascades", func(t *testing.T) {
 		p := newPlugin()
 		require.NoError(t, ps.SetSettings(r, p.Id, "", map[string]string{"a": "1"}, nil))

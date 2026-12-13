@@ -224,6 +224,7 @@ func AddMmBlocksActionCookies(p *Post, secret []byte) {
 		PostId:      p.Id,
 		RootPostId:  rootPostID,
 		ChannelId:   p.ChannelId,
+		UserId:      p.UserId,
 		RetainProps: retainProps,
 		RemoveProps: removeProps,
 		Actions:     actionsForEnc,

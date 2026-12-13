@@ -552,6 +552,10 @@ func (a *App) LookupInteractiveDialog(rctx request.CTX, request model.SubmitDial
 	if appErr != nil {
 		return nil, appErr
 	}
+	// api4 checks the raw URL; check the resolved one too so a token is no looser.
+	if plugin != nil && !model.IsValidLookupURL(url) {
+		return nil, model.NewAppError("LookupInteractiveDialog", "api.post.do_action.action_integration.app_error", nil, "invalid URL", http.StatusBadRequest)
+	}
 	request.URL = ""
 	request.Type = "dialog_lookup"
 

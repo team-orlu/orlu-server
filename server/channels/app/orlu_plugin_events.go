@@ -260,6 +260,10 @@ func runOrluPluginDeliveryWorker(s *Server) {
 			if _, err := s.Store().OrluPlugin().CleanupDeliveries(rctx, now-orluPluginDeliveryRetention.Milliseconds()); err != nil {
 				rctx.Logger().Warn("Failed to clean up old plugin event deliveries", mlog.Err(err))
 			}
+			// Dialog records expire orluPluginDialogTTL after opening; drop the expired ones.
+			if _, err := s.Store().OrluPlugin().DeleteExpiredDialogs(rctx, now); err != nil {
+				rctx.Logger().Warn("Failed to clean up expired plugin dialogs", mlog.Err(err))
+			}
 		}
 	}, orluPluginDeliveryInterval)
 }
