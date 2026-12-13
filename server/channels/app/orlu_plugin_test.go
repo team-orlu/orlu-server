@@ -363,6 +363,28 @@ func TestDeleteOrluPlugin(t *testing.T) {
 	assert.Empty(t, tokens)
 }
 
+func TestDeleteOrluPluginBotGone(t *testing.T) {
+	mainHelper.Parallel(t)
+	th := setupOrluPluginHTTP(t)
+	team := th.CreateTeam(t)
+
+	tp := newOrluTestPlugin(t, orluTestPluginID())
+	p, appErr := th.App.InstallOrluPlugin(th.Context, tp.manifestURL(), []string{team.Id}, model.NewId())
+	require.Nil(t, appErr)
+	require.NoError(t, th.App.Srv().Store().OrluPlugin().SetSettings(th.Context, p.Id, "", map[string]string{"x": "y"}, nil))
+
+	// An admin removed the bot for good before the plugin was deleted.
+	require.Nil(t, th.App.PermanentDeleteBot(th.Context, p.BotUserId))
+
+	require.Nil(t, th.App.DeleteOrluPlugin(th.Context, p.Id))
+	_, appErr = th.App.GetOrluPlugin(th.Context, p.Id)
+	require.NotNil(t, appErr)
+	assert.Equal(t, http.StatusNotFound, appErr.StatusCode)
+	stored, err := th.App.Srv().Store().OrluPlugin().GetSettings(th.Context, p.Id, "")
+	require.NoError(t, err)
+	assert.Empty(t, stored)
+}
+
 func TestRefreshOrluPlugin(t *testing.T) {
 	mainHelper.Parallel(t)
 	th := setupOrluPluginHTTP(t)

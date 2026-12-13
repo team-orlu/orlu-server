@@ -323,7 +323,8 @@ func (a *App) DisableOrluPlugin(rctx request.CTX, id string) (*model.OrluPlugin,
 	if err := a.Srv().Store().OrluPlugin().DeletePendingDeliveries(rctx, p.Id); err != nil {
 		return nil, orluPluginStoreError("DisableOrluPlugin", err)
 	}
-	if _, appErr := a.UpdateBotActive(rctx, p.BotUserId, false); appErr != nil {
+	// A bot an admin already deleted for good has nothing left to deactivate.
+	if _, appErr := a.UpdateBotActive(rctx, p.BotUserId, false); appErr != nil && appErr.StatusCode != http.StatusNotFound {
 		return nil, appErr
 	}
 	return p, nil
