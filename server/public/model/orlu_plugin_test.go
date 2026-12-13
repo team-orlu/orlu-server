@@ -91,6 +91,66 @@ func TestOrluPluginManifestIsValid(t *testing.T) {
 	}
 }
 
+func TestOrluPluginManifestIsValidSettings(t *testing.T) {
+	sel := func(opts ...string) OrluPluginSettingDef {
+		d := OrluPluginSettingDef{Key: "color", Type: "select", Label: "Color"}
+		for _, o := range opts {
+			d.Options = append(d.Options, OrluPluginSettingOption{Value: o, Label: o})
+		}
+		return d
+	}
+	withDefault := func(d OrluPluginSettingDef, v any) OrluPluginSettingDef { d.Default = v; return d }
+	tests := []struct {
+		name    string
+		setting OrluPluginSettingDef
+		valid   bool
+	}{
+		{"bool default bool", OrluPluginSettingDef{Key: "b", Type: "bool", Default: true}, true},
+		{"bool default string", OrluPluginSettingDef{Key: "b", Type: "bool", Default: "false"}, true},
+		{"bool default yes", OrluPluginSettingDef{Key: "b", Type: "bool", Default: "yes"}, false},
+		{"bool default number", OrluPluginSettingDef{Key: "b", Type: "bool", Default: float64(1)}, false},
+		{"text default string", OrluPluginSettingDef{Key: "t", Type: "text", Default: "acme"}, true},
+		{"text default bool", OrluPluginSettingDef{Key: "t", Type: "text", Default: true}, false},
+		{"select default option", withDefault(sel("red", "blue"), "blue"), true},
+		{"select default not option", withDefault(sel("red", "blue"), "green"), false},
+		{"select duplicate options", sel("red", "red"), false},
+		{"secret default", OrluPluginSettingDef{Key: "s", Type: "secret", Default: "x"}, false},
+		{"secret no default", OrluPluginSettingDef{Key: "s", Type: "secret"}, true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			m := validOrluPluginManifest()
+			m.Settings = []OrluPluginSettingDef{tc.setting}
+			err := m.IsValid(false)
+			if tc.valid {
+				require.Nil(t, err)
+				return
+			}
+			require.NotNil(t, err)
+			assert.Equal(t, "model.orlu_plugin.is_valid.settings.app_error", err.Id)
+		})
+	}
+}
+
+func TestOrluPluginSettingDefDefaultValue(t *testing.T) {
+	for _, tc := range []struct {
+		def  any
+		want string
+		ok   bool
+	}{{nil, "", false}, {false, "false", true}, {"acme", "acme", true}} {
+		v, ok := (&OrluPluginSettingDef{Default: tc.def}).DefaultValue()
+		assert.Equal(t, tc.want, v)
+		assert.Equal(t, tc.ok, ok)
+	}
+
+	// A default read back from JSON keeps working.
+	var d OrluPluginSettingDef
+	require.NoError(t, json.Unmarshal([]byte(`{"key":"b","type":"bool","default":false}`), &d))
+	v, ok := d.DefaultValue()
+	assert.True(t, ok)
+	assert.Equal(t, "false", v)
+}
+
 func TestOrluPluginSettingDefValidateValue(t *testing.T) {
 	boolDef := &OrluPluginSettingDef{Key: "b", Type: "bool"}
 	assert.NoError(t, boolDef.ValidateValue("true"))

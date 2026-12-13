@@ -154,13 +154,46 @@ func (m *OrluPluginManifest) IsValid(allowHTTP bool) *AppError {
 
 	keys := map[string]bool{}
 	for _, s := range m.Settings {
-		if s.Key == "" || keys[s.Key] || !slices.Contains(orluPluginSettingTypes, s.Type) || (s.Type == "select" && len(s.Options) == 0) {
+		if s.Key == "" || keys[s.Key] || !slices.Contains(orluPluginSettingTypes, s.Type) || !s.validOptionsAndDefault() {
 			return NewAppError("OrluPluginManifest.IsValid", "model.orlu_plugin.is_valid.settings.app_error", nil, "key="+s.Key, http.StatusBadRequest)
 		}
 		keys[s.Key] = true
 	}
 
 	return nil
+}
+
+// validOptionsAndDefault checks that a select has distinct options and that the default fits the type.
+func (d *OrluPluginSettingDef) validOptionsAndDefault() bool {
+	if d.Type == "select" {
+		if len(d.Options) == 0 {
+			return false
+		}
+		seen := map[string]bool{}
+		for _, o := range d.Options {
+			if seen[o.Value] {
+				return false
+			}
+			seen[o.Value] = true
+		}
+	}
+	if d.Default == nil {
+		return true
+	}
+	v, ok := d.DefaultValue()
+	_, isBool := d.Default.(bool)
+	return ok && d.Type != "secret" && (!isBool || d.Type == "bool") && d.ValidateValue(v) == nil
+}
+
+// DefaultValue returns the manifest default in stored form ("true"/"false" for a JSON bool); ok is false when there is none.
+func (d *OrluPluginSettingDef) DefaultValue() (string, bool) {
+	switch v := d.Default.(type) {
+	case string:
+		return v, true
+	case bool:
+		return strconv.FormatBool(v), true
+	}
+	return "", false
 }
 
 // ValidateValue checks a stored string value against the setting's type.
