@@ -59,4 +59,24 @@ describe('OrluPluginList', () => {
         expect(await screen.findByRole('status')).toHaveTextContent('GitHub is installed but not connected');
         await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
     });
+
+    test('a failed install still reloads the list, since the record may have been saved', async () => {
+        const list = jest.spyOn(Client4, 'getOrluPlugins').mockResolvedValue([]);
+        jest.spyOn(Client4, 'previewOrluPlugin').mockResolvedValue(manifest);
+        jest.spyOn(Client4, 'getTeams').mockResolvedValue([{id: 'team1', display_name: 'Platform'}] as never);
+        jest.spyOn(Client4, 'installOrluPlugin').mockRejectedValue({message: 'Plugin request timed out.'});
+        renderWithContext(<OrluPluginList/>);
+        await screen.findByText('No plugins are installed.');
+
+        await userEvent.click(screen.getByRole('button', {name: 'Install plugin'}));
+        await userEvent.type(await screen.findByLabelText('Manifest URL'), 'https://plugin.example.com/manifest.json');
+        await userEvent.click(screen.getByRole('button', {name: 'Preview'}));
+        await userEvent.click(await screen.findByLabelText('Platform'));
+        list.mockResolvedValue([makePlugin({status: 'connect_failed'})]);
+        await userEvent.click(screen.getByRole('button', {name: 'Install'}));
+
+        expect(await screen.findByText('Plugin request timed out.')).toBeInTheDocument();
+        await waitFor(() => expect(list).toHaveBeenCalledTimes(2));
+        expect(await screen.findByRole('link', {name: 'GitHub', hidden: true})).toBeInTheDocument(); // behind the still-open modal
+    });
 });

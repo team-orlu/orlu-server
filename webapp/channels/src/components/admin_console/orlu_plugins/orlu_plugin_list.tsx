@@ -153,6 +153,7 @@ export default function OrluPluginList() {
             {showInstall && (
                 <OrluPluginInstallModal
                     onInstalled={onInstalled}
+                    onInstallFailed={load}
                     onExited={() => setShowInstall(false)}
                 />
             )}

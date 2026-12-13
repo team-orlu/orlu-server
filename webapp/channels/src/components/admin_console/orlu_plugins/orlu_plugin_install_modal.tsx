@@ -15,11 +15,14 @@ import useAllTeams from './use_all_teams';
 
 type Props = {
     onInstalled: (plugin: OrluPlugin) => void;
+
+    // The server may have saved the plugin before the request failed, so the caller reloads its list.
+    onInstallFailed: () => void;
     onExited: () => void;
 };
 
 // Manifest URL -> preview of what the plugin asks for -> teams -> install.
-export default function OrluPluginInstallModal({onInstalled, onExited}: Props) {
+export default function OrluPluginInstallModal({onInstalled, onInstallFailed, onExited}: Props) {
     const {formatMessage} = useIntl();
     const {teams, failed: teamsFailed} = useAllTeams();
     const [url, setUrl] = useState('');
@@ -46,7 +49,13 @@ export default function OrluPluginInstallModal({onInstalled, onExited}: Props) {
     });
 
     const install = () => run(async () => {
-        const plugin = await Client4.installOrluPlugin(preview!.url, teamIds);
+        let plugin;
+        try {
+            plugin = await Client4.installOrluPlugin(preview!.url, teamIds);
+        } catch (e) {
+            onInstallFailed();
+            throw e;
+        }
         onInstalled(plugin);
         onExited();
     });

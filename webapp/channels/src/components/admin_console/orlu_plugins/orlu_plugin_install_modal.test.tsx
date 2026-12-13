@@ -31,6 +31,7 @@ describe('OrluPluginInstallModal', () => {
         renderWithContext(
             <OrluPluginInstallModal
                 onInstalled={onInstalled}
+                onInstallFailed={jest.fn()}
                 onExited={jest.fn()}
             />,
         );
@@ -60,6 +61,7 @@ describe('OrluPluginInstallModal', () => {
         renderWithContext(
             <OrluPluginInstallModal
                 onInstalled={jest.fn()}
+                onInstallFailed={jest.fn()}
                 onExited={jest.fn()}
             />,
         );
@@ -76,6 +78,7 @@ describe('OrluPluginInstallModal', () => {
         renderWithContext(
             <OrluPluginInstallModal
                 onInstalled={jest.fn()}
+                onInstallFailed={jest.fn()}
                 onExited={jest.fn()}
             />,
         );
@@ -92,6 +95,7 @@ describe('OrluPluginInstallModal', () => {
         renderWithContext(
             <OrluPluginInstallModal
                 onInstalled={jest.fn()}
+                onInstallFailed={jest.fn()}
                 onExited={jest.fn()}
             />,
         );
